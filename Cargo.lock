@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-musicxml-plugin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "musicxml",
  "oxiguitar-model",
