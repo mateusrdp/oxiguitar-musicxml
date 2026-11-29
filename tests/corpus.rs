@@ -84,8 +84,8 @@ fn round_trip(data: &[u8]) -> Result<Outcome, String> {
                 .map_err(|e| format!("the second writing doesn't read: {e}"))?;
             (again.score, third.score)
         };
-        let expected = wire::from_wire2(expected).map_err(|e| e.to_string())?;
-        let got = wire::from_wire2(got).map_err(|e| e.to_string())?;
+        let expected = wire::from_wire(expected).map_err(|e| e.to_string())?;
+        let got = wire::from_wire(got).map_err(|e| e.to_string())?;
         if expected != got {
             return Err(format!(
                 "doesn't round-trip (compressed: {compressed}; {} losses named)",

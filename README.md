@@ -14,7 +14,7 @@ A part the file marks as a guitar or a bass opens as tablature; when the file ha
 
 The picture is OxiGuitar engraving [`fixtures/oxiguitar-test.musicxml`](fixtures/oxiguitar-test.musicxml), a file we wrote ourselves: a guitar in Drop D whose frets come from the file's tablature, a chord symbol with its diagram, lyrics, a triplet after a grace note, a second voice, repeats with two endings. The plugin has no sound of its own: it only reads and writes files. What you hear comes from oxiguitar-midi and an audio output plugin.
 
-The file type is decided from the file's contents, never from its extension: OxiGuitar recognises MusicXML by its first element, `score-partwise` or `score-timewise`, and compressed MusicXML by its root file's. That needs OxiGuitar 0.18 or later (plugin interface 2.0).
+The file type is decided from the file's contents, never from its extension: OxiGuitar recognises MusicXML by its first element, `score-partwise` or `score-timewise`, and compressed MusicXML by its root file's. That needs OxiGuitar 0.18 or later (plugin interface 3.0).
 
 [docs/design.md](docs/design.md) says what is read and written and what is left out, and why.
 
@@ -32,7 +32,7 @@ Found a file it reads wrongly? Please [open an issue](https://github.com/mateusr
 
 ## Build and test
 
-Rust 1.99 or later from [rustup](https://rustup.rs). The plugin SDK and the score model come from OxiGuitar's repository by git tag (`v0.24.0`); nothing of OxiGuitar's is on crates.io. MusicXML itself is read and written with the [musicxml](https://crates.io/crates/musicxml) crate.
+Rust 1.99 or later from [rustup](https://rustup.rs). The plugin SDK and the score model come from OxiGuitar's repository by git commit (that of mateusrdp/oxiguitar#358, until OxiGuitar 0.25.0 tags it); nothing of OxiGuitar's is on crates.io. MusicXML itself is read and written with the [musicxml](https://crates.io/crates/musicxml) crate.
 
 ```sh
 cargo test                  # the reader, the writer, and the plugin as an .oxp file
