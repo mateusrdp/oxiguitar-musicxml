@@ -8,6 +8,10 @@ the release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Plugin interface 3.0** (mateusrdp/oxiguitar#358): the manifest asks for `"3.0"` and the SDK is at its tag, `v0.25.0`. Interface 3.0 keeps one version of every message and nothing for older plugins. The reader and writer use the one score and the one reader and writer trait it has; nothing changes in what they read and write. It needs OxiGuitar 0.25 or later, which no longer loads plugins built for interface 2.
+
 ## [0.3.0] - 2026-11-29
 
 ### Changed

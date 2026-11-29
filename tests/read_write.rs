@@ -17,14 +17,14 @@ fn fixture() -> Vec<u8> {
 }
 
 fn score(data: &[u8]) -> Score {
-    wire::from_wire2(read(data).unwrap().score).unwrap()
+    wire::from_wire(read(data).unwrap().score).unwrap()
 }
 
 #[test]
 fn reads_the_header_parts_and_bars() {
     let read = read(&fixture()).unwrap();
     assert!(read.log.is_empty(), "{:#?}", read.log);
-    let s = wire::from_wire2(read.score).unwrap();
+    let s = wire::from_wire(read.score).unwrap();
     assert_eq!(s.info.title, "OxiGuitar Test Song");
     assert_eq!(s.info.subtitle, "For the MusicXML reader");
     assert_eq!(s.info.music, "The OxiGuitar contributors");
@@ -154,8 +154,8 @@ fn writes_what_it_reads() {
         let again = read(&written.data).unwrap();
         assert!(again.log.is_empty(), "{:#?}", again.log);
         assert_eq!(
-            wire::from_wire2(again.score).unwrap(),
-            wire::from_wire2(first.clone()).unwrap(),
+            wire::from_wire(again.score).unwrap(),
+            wire::from_wire(first.clone()).unwrap(),
             "compressed {compressed}"
         );
     }
@@ -168,7 +168,7 @@ fn texts_with_markup_characters_survive() {
     s.info.album = "An album".into();
     s.tracks[0].name = "Gtr <1> & co".into();
     s.tracks[0].staves[0].bars[0].voices[0].beats[0].text = "a < b".into();
-    let written = write(&wire::to_wire2(&s), false).unwrap();
+    let written = write(&wire::to_wire(&s), false).unwrap();
     let back = score(&written.data);
     assert_eq!(back.info.title, s.info.title);
     assert_eq!(back.info.album, "An album");
@@ -188,7 +188,7 @@ fn names_what_it_cant_write() {
         direction: StrokeDirection::Down,
         speed: oxiguitar_model::NoteValue::Sixteenth,
     });
-    let written = write(&wire::to_wire2(&s), false).unwrap();
+    let written = write(&wire::to_wire(&s), false).unwrap();
     let messages: Vec<&str> = written.losses.iter().map(|l| l.message.as_str()).collect();
     assert!(
         messages.contains(&"palm mutes are left out"),
@@ -203,7 +203,7 @@ fn names_what_it_cant_write() {
 
 #[test]
 fn writes_an_empty_score_and_reads_it_back() {
-    let empty = oxiguitar_plugin::score2::Score2::default();
+    let empty = oxiguitar_plugin::score::Score::default();
     let written = write(&empty, false).unwrap();
     let back = score(&written.data);
     assert!(back.tracks.is_empty());
@@ -279,6 +279,6 @@ fn reads_jumps_and_signs() {
             .is_empty(),
         "the jump's words"
     );
-    let again = score(&write(&wire::to_wire2(&s), false).unwrap().data);
+    let again = score(&write(&wire::to_wire(&s), false).unwrap().data);
     assert_eq!(again.master_bars, s.master_bars);
 }
