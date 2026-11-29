@@ -29,7 +29,8 @@ oxp = []
 # OxiGuitar 0.18.0 (oxiguitar#253) is the first release with it.
 # Nothing of OxiGuitar's is on crates.io. The reader reads into the core's
 # model and converts it for the plugin interface.
-# Now at v0.24.0 (plugin interface 2.0, mateusrdp/oxiguitar#346).
+# Now at a commit of mateusrdp/oxiguitar#358 (plugin interface 3.0) until
+# OxiGuitar 0.25.0 tags it.
 oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", rev = "c4ad46ab5e82e9b9dc68240e9508b6faeea29699" }
 oxiguitar-model = { git = "https://github.com/mateusrdp/oxiguitar", rev = "c4ad46ab5e82e9b9dc68240e9508b6faeea29699", features = ["wire"] }
 # MusicXML 4.0, read and written as typed elements (Mateus, 8 Nov 2026:
