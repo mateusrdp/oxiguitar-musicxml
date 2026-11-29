@@ -206,22 +206,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "miniz_oxide"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
-dependencies = [
- "adler2",
-]
-
-[[package]]
 name = "musicxml"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "335bf6a8b110bc88d0bf2ba66d31e2d508816430c5cdd566b70505735965b866"
 dependencies = [
  "crc32fast",
- "miniz_oxide 0.8.9",
+ "miniz_oxide",
  "musicxml_internal",
  "musicxml_macros",
  "regex",
@@ -258,15 +249,15 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.18.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.18.0#014eb535774339b4720cafc64bdf846d804904fa"
+version = "0.25.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
 
 [[package]]
 name = "oxiguitar-musicxml-fuzz"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libfuzzer-sys",
  "oxiguitar-musicxml-plugin",
@@ -274,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-musicxml-plugin"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "musicxml",
  "oxiguitar-model",
@@ -284,8 +275,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "1.7.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.18.0#014eb535774339b4720cafc64bdf846d804904fa"
+version = "3.0.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -293,10 +284,10 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "1.7.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.18.0#014eb535774339b4720cafc64bdf846d804904fa"
+version = "3.0.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
 dependencies = [
- "miniz_oxide 0.9.1",
+ "miniz_oxide",
  "postcard",
  "serde",
  "serde_json",
@@ -304,9 +295,9 @@ dependencies = [
 
 [[package]]
 name = "postcard"
-version = "1.1.3"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6764c3b5dd454e283a30e6dfe78e9b31096d9e32036b5d1eaac7a6119ccb9a24"
+checksum = "5431b3dcfdf6d1985c87d11f267a171c0dec0a8cd544c6727b747d36365f1fca"
 dependencies = [
  "cobs",
  "embedded-io 0.4.0",

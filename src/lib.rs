@@ -9,8 +9,7 @@
 //! 8 Nov 2026); [`read()`] turns it into OxiGuitar's score and [`write()`] back.
 //! The host recognises the files from the signatures in `manifest.json`
 //! (the first element, `score-partwise` or `score-timewise`, in the file or
-//! in a compressed file's root file: plugin interface 1.7), without loading
-//! the plugin. Design and decisions: `docs/design.md`.
+//! in a compressed file's root file), without loading the plugin. Design and decisions: `docs/design.md`.
 
 mod instruments;
 mod log;
@@ -22,7 +21,7 @@ mod write;
 
 use oxiguitar_model::wire;
 use oxiguitar_plugin::{
-    Error, ErrorKind, FormatReader2, FormatWriter2, Host, Plugin, Read2, Written, score2,
+    Error, ErrorKind, FormatReader, FormatWriter, Host, Plugin, Read, Written, score,
 };
 
 /// The id of uncompressed MusicXML in `manifest.json`.
@@ -33,23 +32,23 @@ pub const MXL: &str = "mxl";
 
 /// Reads a MusicXML or compressed MusicXML file (whichever `data` is) into
 /// OxiGuitar's score and its import log.
-pub fn read(data: &[u8]) -> Result<Read2, Error> {
+pub fn read(data: &[u8]) -> Result<Read, Error> {
     let xml = if mxl::is_archive(data) {
         mxl::score_xml(data).map_err(invalid)?
     } else {
         data.to_vec()
     };
     let imported = read::read(xml).map_err(invalid)?;
-    Ok(Read2 {
-        score: wire::to_wire2(&imported.score),
+    Ok(Read {
+        score: wire::to_wire(&imported.score),
         log: imported.log.into_entries(),
     })
 }
 
 /// Writes `score` as MusicXML 4.0, compressed (`.mxl`) when `compressed`,
 /// with what the file can't hold.
-pub fn write(score: &score2::Score2, compressed: bool) -> Result<Written, Error> {
-    let score = wire::from_wire2(score.clone()).map_err(invalid)?;
+pub fn write(score: &score::Score, compressed: bool) -> Result<Written, Error> {
+    let score = wire::from_wire(score.clone()).map_err(invalid)?;
     let (xml, losses) = write::write(&score).map_err(invalid)?;
     let data = if compressed {
         mxl::archive(&xml).map_err(invalid)?
@@ -82,13 +81,11 @@ impl Plugin for MusicXml {
         Ok(MusicXml)
     }
 
-    // The score version 2 (interface 1.2 and later), which holds the
-    // palette's marks (1.6).
-    fn reader2(&self, format: &str) -> Option<&dyn FormatReader2> {
-        matches!(format, MUSICXML | MXL).then_some(self as &dyn FormatReader2)
+    fn reader(&self, format: &str) -> Option<&dyn FormatReader> {
+        matches!(format, MUSICXML | MXL).then_some(self as &dyn FormatReader)
     }
 
-    fn writer2(&self, format: &str) -> Option<&dyn FormatWriter2> {
+    fn writer(&self, format: &str) -> Option<&dyn FormatWriter> {
         match format {
             MUSICXML => Some(&Plain),
             MXL => Some(&Compressed),
@@ -97,8 +94,8 @@ impl Plugin for MusicXml {
     }
 }
 
-impl FormatReader2 for MusicXml {
-    fn read(&self, data: &[u8]) -> Result<Read2, Error> {
+impl FormatReader for MusicXml {
+    fn read(&self, data: &[u8]) -> Result<Read, Error> {
         read(data)
     }
 }
@@ -109,14 +106,14 @@ struct Plain;
 /// The writer of compressed MusicXML.
 struct Compressed;
 
-impl FormatWriter2 for Plain {
-    fn write(&self, score: &score2::Score2) -> Result<Written, Error> {
+impl FormatWriter for Plain {
+    fn write(&self, score: &score::Score) -> Result<Written, Error> {
         write(score, false)
     }
 }
 
-impl FormatWriter2 for Compressed {
-    fn write(&self, score: &score2::Score2) -> Result<Written, Error> {
+impl FormatWriter for Compressed {
+    fn write(&self, score: &score::Score) -> Result<Written, Error> {
         write(score, true)
     }
 }
