@@ -629,8 +629,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-host"
-version = "0.25.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
+version = "0.28.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?rev=ff9d032ad3c8feba775886045bb52ebd3fa8f3ed#ff9d032ad3c8feba775886045bb52ebd3fa8f3ed"
 dependencies = [
  "libc",
  "libloading",
@@ -642,8 +642,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.25.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
+version = "0.28.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?rev=ff9d032ad3c8feba775886045bb52ebd3fa8f3ed#ff9d032ad3c8feba775886045bb52ebd3fa8f3ed"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
@@ -662,8 +662,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "3.0.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
+version = "3.3.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?rev=ff9d032ad3c8feba775886045bb52ebd3fa8f3ed#ff9d032ad3c8feba775886045bb52ebd3fa8f3ed"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -671,8 +671,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "3.0.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
+version = "3.3.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?rev=ff9d032ad3c8feba775886045bb52ebd3fa8f3ed#ff9d032ad3c8feba775886045bb52ebd3fa8f3ed"
 dependencies = [
  "miniz_oxide",
  "postcard",
@@ -682,8 +682,8 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-test"
-version = "3.0.0"
-source = "git+https://github.com/mateusrdp/oxiguitar?tag=v0.25.0#653b26055607286ccf4556fc081cb230187c85d2"
+version = "3.3.0"
+source = "git+https://github.com/mateusrdp/oxiguitar?rev=ff9d032ad3c8feba775886045bb52ebd3fa8f3ed#ff9d032ad3c8feba775886045bb52ebd3fa8f3ed"
 dependencies = [
  "i-slint-compiler",
  "libc",
