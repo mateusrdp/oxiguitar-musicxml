@@ -267,6 +267,8 @@ impl<'a> Reader<'a> {
                         clef: staff.bars.last().map_or(Clef::Treble, |b| b.clef),
                         voices: vec![Voice::default()],
                         simile: None,
+                        bar_color: None,
+                        bar_fill: None,
                     });
                 }
             }
@@ -291,7 +293,6 @@ impl<'a> Reader<'a> {
         }
         Score {
             plugins: Default::default(),
-            track_bar_colors: Default::default(),
             info,
             initial_tempo,
             tempo_label,
@@ -1669,6 +1670,8 @@ impl<'a> Reader<'a> {
             clef,
             voices,
             simile: None,
+            bar_color: None,
+            bar_fill: None,
         }
     }
 
