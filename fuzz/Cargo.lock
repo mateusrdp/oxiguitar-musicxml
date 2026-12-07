@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-musicxml-fuzz"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "libfuzzer-sys",
  "oxiguitar-musicxml-plugin",
@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-musicxml-plugin"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "musicxml",
  "oxiguitar-model",
