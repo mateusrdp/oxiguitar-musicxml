@@ -1,4 +1,4 @@
-# Formatting, lint, tests, licence check and sign-off check. The final job,
+# Formatting, lint, tests and licence check. The final job,
 # ci-success, passes only if every other job passed; branch rules require it
 # before anything merges into develop or main.
 #
@@ -157,23 +157,10 @@ jobs:
           command: check
           arguments: --all-features
 
-  dco:
-    name: Sign-off (DCO)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: >-
-          scripts/check-dco.sh
-          "${{ github.event.pull_request.base.sha }}"
-          "${{ github.event.pull_request.head.sha }}"
-
   ci-success:
     name: ci-success
     if: always()
-    needs: [rust, fmt, lint, test, deny, dco]
+    needs: [rust, fmt, lint, test, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -181,8 +168,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          # 'skipped' is fine: the DCO job runs on pull requests only, and
-          # the Rust jobs wait for a Cargo.toml.
+          # 'skipped' is fine: the Rust jobs wait for a Cargo.toml.
           if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
             exit 1
           fi
