@@ -21,3 +21,8 @@ Thumbs.db
 
 # A local test corpus (OXIGUITAR_CORPUS is the other way to give one).
 /corpus/files/
+
+# Understand Anything analysis artifacts
+.ua/intermediate/
+.ua/tmp/
+.ua/trash-*/
