@@ -1,0 +1,2715 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "oxiguitar-musicxml",
+    "languages": [
+      "json",
+      "markdown",
+      "musicxml",
+      "python",
+      "rust",
+      "shell",
+      "toml",
+      "yaml"
+    ],
+    "frameworks": [],
+    "description": "The MusicXML plugin for OxiGuitar: reads and writes MusicXML (.musicxml, .xml) and compressed MusicXML (.mxl) — the format notation programs exchange scores in — so a score from MuseScore, Finale, Sibelius, Dorico or Guitar Pro opens in OxiGuitar as tablature, and OxiGuitar's scores open in them. MusicXML itself is read and written with the musicxml crate (1.1.2, MIT); the parts around it are written here — compressed archives opened with the zip crate instead of the crate's own (its ZIP reader panics on some damaged archives, and a reader must answer any file with an error, never a panic), text encodings and XML entities the crate leaves to us, and the decision about which parts are guitars, basses, drums or something else: parts the file marks as guitars or basses get strings and show their tablature, every other pitched part also gets a six-string guitar's strings and is fingered as the file opens, and drums get no strings. Saved fretted staves are written as a notation staff and a tablature staff with the string, fret, tuning and capo of every note, so the fingering survives a round trip; what MusicXML can't hold is named in the log first. It ships as musicxml.oxp built against the OxiGuitar plugin SDK (interface 3.0), and its reader and writer are fuzzed.",
+    "analyzedAt": "2026-12-14T14:51:58.681Z",
+    "gitCommitHash": "8550eb7a5e58282171014be720e7b27e0174b656"
+  },
+  "nodes": [
+    {
+      "id": "file:src/instruments.rs",
+      "name": "instruments.rs",
+      "type": "file",
+      "filePath": "src/instruments.rs",
+      "summary": "What kind of instrument a MusicXML part is, and so which strings it gets (docs/design.md, decided 8 Nov 2026): parts the file marks as guitars or basses get strings and show their tablature; every other pitched part also gets a six-string guitar's strings — OxiGuitar fingers it as it opens (#157) — but shows notation only until the user turns its tablature on; drums get no strings.",
+      "tags": [
+        "instruments",
+        "strings",
+        "reading"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:src/instruments.rs:Kind",
+      "name": "Kind",
+      "type": "class",
+      "filePath": "src/instruments.rs",
+      "summary": "What a part is played on, as far as its strings go: Guitar (six strings unless the file says otherwise, tablature shown), Bass (four, tablature shown), Other (a guitar's strings, tablature hidden) or Drums (no strings). Its default tuning, whether it shows tablature, and the General MIDI program it plays with when the file gives none — steel-string guitar, nylon when the name says so, fingered electric bass, or piano.",
+      "tags": [
+        "instruments",
+        "enum"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "class:src/instruments.rs:Clues",
+      "name": "Clues",
+      "type": "class",
+      "filePath": "src/instruments.rs",
+      "summary": "What the file says about a part: its name and its instruments' names, the instruments' sounds (MusicXML's sound ids, such as pluck.guitar.nylon-string), its General MIDI program, whether it plays on MIDI channel 10 or has a percussion clef or unpitched notes, whether it has a tablature staff or tuned strings, and the number of strings when a staff gives them.",
+      "tags": [
+        "instruments",
+        "reading"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/instruments.rs:kind",
+      "name": "kind",
+      "type": "function",
+      "filePath": "src/instruments.rs",
+      "summary": "The kind of instrument the clues point to: percussion is drums; a pluck.bass sound, a bass General MIDI program or a bass name makes it a bass; a pluck.guitar sound, a guitar program or a guitar name makes it a guitar; a tuned staff with five or fewer strings is a bass, more is a guitar; anything else is Other. The names are in the languages MusicXML files usually come in (Guitar, Violão, Gitarre, Chitarra …; \"Bass\" alone is not enough — it is also a voice).",
+      "tags": [
+        "instruments",
+        "detection"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:src/lib.rs",
+      "name": "lib.rs",
+      "type": "file",
+      "filePath": "src/lib.rs",
+      "summary": "The plugin's hub: the module layout (instruments, log, mxl, read, text, time, write) and MusicXml, which OxiGuitar loads as musicxml.oxp — the reader and writer for MusicXML (.musicxml, .xml) and compressed MusicXML (.mxl), the format most notation programs exchange scores in (#223). MusicXML itself is read and written with the musicxml crate; read() turns it into OxiGuitar's score and write() back. The host recognises the files from the signatures in manifest.json without loading the plugin. export_plugin! generates the .oxp entry point.",
+      "tags": [
+        "plugin",
+        "hub",
+        "oxp",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:src/lib.rs:MusicXml",
+      "name": "MusicXml",
+      "type": "class",
+      "filePath": "src/lib.rs",
+      "summary": "The plugin, as OxiGuitar loads it: it hands out its reader for both MusicXML formats and its writers — Plain for uncompressed MusicXML, Compressed for .mxl. It holds no state; start returns it as it is.",
+      "tags": [
+        "plugin",
+        "host"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/lib.rs:read",
+      "name": "read",
+      "type": "function",
+      "filePath": "src/lib.rs",
+      "summary": "Reads a MusicXML or compressed MusicXML file (whichever data is) into OxiGuitar's score and its import log: a ZIP is opened as an archive first (mxl.rs), the rest is handed to the reader, and the score goes to the wire form the plugin interface carries.",
+      "tags": [
+        "reading",
+        "api"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/lib.rs:write",
+      "name": "write",
+      "type": "function",
+      "filePath": "src/lib.rs",
+      "summary": "Writes a score as MusicXML 4.0, compressed (.mxl) when asked, with what the file can't hold: the score comes from the wire form, the writer makes the XML and the losses, and a compressed file is archived around it.",
+      "tags": [
+        "writing",
+        "api"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:src/mxl.rs",
+      "name": "mxl.rs",
+      "type": "file",
+      "filePath": "src/mxl.rs",
+      "summary": "Compressed MusicXML (.mxl): a ZIP container whose META-INF/container.xml names the score as its first root file (MusicXML 4.0, \"Compressed MusicXML files\"). The musicxml crate reads these too, but its own ZIP reader panics on some damaged archives (found by cutting a valid .mxl short), and a reader must answer any file with an error, never a panic — so archives are opened here with the zip crate and the crate is handed the score's XML. Writing goes the same way, so one ZIP library does both. A member is read at most 256 MiB, so a file claiming more can't exhaust memory.",
+      "tags": [
+        "mxl",
+        "zip",
+        "archive"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/mxl.rs:is_archive",
+      "name": "is_archive",
+      "type": "function",
+      "filePath": "src/mxl.rs",
+      "summary": "Whether data is a ZIP archive (a compressed MusicXML file, if it is MusicXML at all): the PK\\x03\\x04 signature.",
+      "tags": [
+        "mxl",
+        "detection"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/mxl.rs:score_xml",
+      "name": "score_xml",
+      "type": "function",
+      "filePath": "src/mxl.rs",
+      "summary": "The score's XML inside a compressed MusicXML archive: the first root file its container names — with its predefined entities resolved — or, without a container, its one .musicxml or .xml member outside META-INF. Anything else is an error, never a panic.",
+      "tags": [
+        "mxl",
+        "reading"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/mxl.rs:archive",
+      "name": "archive",
+      "type": "function",
+      "filePath": "src/mxl.rs",
+      "summary": "A compressed MusicXML archive holding the XML as score.musicxml: the MIME type first and stored, then the container, then the score — the layout MusicXML 4.0 asks of a .mxl.",
+      "tags": [
+        "mxl",
+        "writing"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:src/read.rs",
+      "name": "read.rs",
+      "type": "file",
+      "filePath": "src/read.rs",
+      "summary": "Reading MusicXML into OxiGuitar's score (docs/design.md, \"Reading\"). Each part becomes a track. A part's notation staff and its tablature staff (as MuseScore and Guitar Pro write a guitar) become one staff that shows both, its notes taking their strings and frets from the tablature; any other staff is a staff of its own (a piano's two staves make a grand staff). Notes that come with no string keep their pitch, and OxiGuitar fingers them as the file opens (#157). Time is counted in whole notes from MusicXML's divisions, so voices that skip time (backup, forward) are laid out exactly. What the file holds that the score can't carry is named in the import log.",
+      "tags": [
+        "reading",
+        "score",
+        "conversion"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "class:src/read.rs:Imported",
+      "name": "Imported",
+      "type": "class",
+      "filePath": "src/read.rs",
+      "summary": "A score read from a file, with what the file held that it couldn't: the score and the import log.",
+      "tags": [
+        "reading",
+        "result"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/read.rs:read",
+      "name": "read",
+      "type": "function",
+      "filePath": "src/read.rs",
+      "summary": "Reads MusicXML from the score's XML (already out of its archive): the bytes become UTF-8 whatever the file came in (text.rs), the musicxml crate parses them, the Reader lays the parts out as tracks, the score is checked for structure, and the import log comes back with it.",
+      "tags": [
+        "reading",
+        "entry"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:src/read.rs:Reader",
+      "name": "Reader",
+      "type": "class",
+      "filePath": "src/read.rs",
+      "summary": "Reads a whole file: the parsed ScorePartwise, the log, the parts' shared bars as read, the tempo marks, and the chord diagrams of the track being read. It turns each part into a track — staves, notes, lyrics, chord symbols, marks — and the shared bars into master bars, keeping the file's spelling, transposition and time exactly and naming what it leaves out.",
+      "tags": [
+        "reading",
+        "score"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:src/text.rs",
+      "name": "text.rs",
+      "type": "file",
+      "filePath": "src/text.rs",
+      "summary": "Text into and out of the musicxml crate, which reads and writes XML characters as they are: it doesn't decode &amp; and the other entities when it reads, doesn't escape & < > or \" when it writes, and expects its input as UTF-8 or UTF-16 (indexing two bytes of anything else, which can panic on a one-byte file). So the file's bytes become UTF-8 here first (decode), every text taken from the crate is unescaped (unescape) and every text handed to it escaped (escape) — as the library rule asks: what it lacks, added on top.",
+      "tags": [
+        "text",
+        "encoding",
+        "xml"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/text.rs:decode",
+      "name": "decode",
+      "type": "function",
+      "filePath": "src/text.rs",
+      "summary": "The file's text as UTF-8, from UTF-8 (with or without its byte order mark), UTF-16 with a byte order mark, or the single-byte encodings older programs declare (ISO-8859-1, Windows-1252, read as Latin-1, named by the XML declaration); anything else is an error, never a panic.",
+      "tags": [
+        "text",
+        "encoding"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/text.rs:unescape",
+      "name": "unescape",
+      "type": "function",
+      "filePath": "src/text.rs",
+      "summary": "XML text with its entities decoded: the five predefined ones and character references (decimal and hex); anything else stays as written.",
+      "tags": [
+        "text",
+        "xml"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/text.rs:escape",
+      "name": "escape",
+      "type": "function",
+      "filePath": "src/text.rs",
+      "summary": "Text made safe for XML, as element text or an attribute's value: & < > \" escaped, and XML 1.0's other control characters dropped (newlines and tabs kept).",
+      "tags": [
+        "text",
+        "xml",
+        "writing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:src/log.rs",
+      "name": "log.rs",
+      "type": "file",
+      "filePath": "src/log.rs",
+      "summary": "What a file holds that the score can't carry (reading), or what a score holds that the file can't (writing): one entry per kind, counted, with the first place it happened, as the plugin guide asks. The same log serves both directions.",
+      "tags": [
+        "log",
+        "losses"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "class:src/log.rs:Log",
+      "name": "Log",
+      "type": "class",
+      "filePath": "src/log.rs",
+      "summary": "A log being written: lost() for something that was lost (a warning, not in the result), note() for something changed or approximated with nothing lost (an info). The same message at the same level is one entry, counted, keeping the first place it happened.",
+      "tags": [
+        "log",
+        "losses"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/log.rs:place",
+      "name": "place",
+      "type": "function",
+      "filePath": "src/log.rs",
+      "summary": "\"bar 12, track 2\", as places read — one-based, for the user.",
+      "tags": [
+        "log",
+        "format"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:src/time.rs",
+      "name": "time.rs",
+      "type": "file",
+      "filePath": "src/time.rs",
+      "summary": "Durations between MusicXML's note types and divisions and OxiGuitar's note values, dots and tuplets: the two ways round for note values, the one duration that lasts exactly a given length, and the durations that together fill a length the file leaves — for rests and gaps, where only the length is known.",
+      "tags": [
+        "time",
+        "durations",
+        "conversion"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/time.rs:note_value",
+      "name": "note_value",
+      "type": "function",
+      "filePath": "src/time.rs",
+      "summary": "OxiGuitar's note value for a MusicXML note type, and whether it had to be clamped — longer than a double whole (maxima, long, breve) or shorter than a 256th (five-hundred-twelfth, one-thousand-twenty-fourth).",
+      "tags": [
+        "time",
+        "reading"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/time.rs:note_type",
+      "name": "note_type",
+      "type": "function",
+      "filePath": "src/time.rs",
+      "summary": "MusicXML's note type for an OxiGuitar note value — the other way round, for writing.",
+      "tags": [
+        "time",
+        "writing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/time.rs:exact",
+      "name": "exact",
+      "type": "function",
+      "filePath": "src/time.rs",
+      "summary": "The one duration — a value with up to three dots, in the tuplet if given — that lasts exactly the given length, if there is one; None when the length needs more than one piece.",
+      "tags": [
+        "time",
+        "durations"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:src/time.rs:fill",
+      "name": "fill",
+      "type": "function",
+      "filePath": "src/time.rs",
+      "summary": "Durations, longest first, that together last exactly the given length: for rests and gaps the file leaves, where only the length is known. Lengths that need a tuplet (a third of a beat) get triplets, quintuplets, sextuplets or septuplets; empty when the length is zero or can't be made of at most 16 pieces.",
+      "tags": [
+        "time",
+        "rests",
+        "reading"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:src/time.rs:from_divisions",
+      "name": "from_divisions",
+      "type": "function",
+      "filePath": "src/time.rs",
+      "summary": "MusicXML's divisions of a quarter note as a whole-note ratio: MusicXML counts time in divisions per quarter, OxiGuitar counts in whole notes.",
+      "tags": [
+        "time",
+        "divisions"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:src/write.rs",
+      "name": "write.rs",
+      "type": "file",
+      "filePath": "src/write.rs",
+      "summary": "Writing OxiGuitar's score as MusicXML 4.0 (docs/design.md, \"Writing\"), built from the musicxml crate's elements. Each track is a part. Each of its staves is written as a notation staff, a tablature staff, or both (as MuseScore and Guitar Pro write a guitar), the tablature's notes carrying their string and fret and its staff-details the strings' tuning and the capo, so the fingering survives a round trip through any program that reads tablature. A guitar's usual octave (OxiGuitar's treble 8vb clef) is written as other programs write it: an 8vb clef, pitches an octave up, and a transpose of an octave down. What the file can't hold is named in the log before anything is written.",
+      "tags": [
+        "writing",
+        "score",
+        "conversion"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:src/write.rs:write",
+      "name": "write",
+      "type": "function",
+      "filePath": "src/write.rs",
+      "summary": "The score as MusicXML, with what the file can't hold: the Writer builds the ScorePartwise from the crate's elements, the crate writes it, and the document type the crate names (MusicXML 3.0) is put back to 4.0, as the file's version says.",
+      "tags": [
+        "writing",
+        "entry"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:src/write.rs:Writer",
+      "name": "Writer",
+      "type": "class",
+      "filePath": "src/write.rs",
+      "summary": "Writes the whole score: the header (creators, rights, the album, instructions and notices OxiGuitar wrote in miscellaneous-fields), each track as a part with its staves laid out as notation, tablature or both, its voices, notes, marks, lyrics and chord symbols, and the master bars — naming each kind of loss once, counted, with its first place.",
+      "tags": [
+        "writing",
+        "score"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "class:src/write.rs:Layout",
+      "name": "Layout",
+      "type": "class",
+      "filePath": "src/write.rs",
+      "summary": "An OxiGuitar staff's place among MusicXML's: the staff number of its notation staff, if shown, the staff number of its tablature staff, if written, and whether its pitches are written an octave above OxiGuitar's (an 8vb clef with a transposition of an octave down).",
+      "tags": [
+        "writing",
+        "layout"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "pipeline:.github/workflows/ci.yml",
+      "name": "ci.yml",
+      "type": "pipeline",
+      "filePath": ".github/workflows/ci.yml",
+      "summary": "Formatting, lint, tests and licence check: fmt, clippy and rustdoc, cargo test on six systems (Linux x86_64 and ARM64, Windows x86_64 and ARM64, macOS, plus the MSRV), cargo-deny, and the Features page check, with apt-install.sh proving the .oxp installs into a real OxiGuitar. The final job, ci-success, passes only if every other job passed; branch rules require it before anything merges into develop or main.",
+      "tags": [
+        "ci",
+        "github-actions",
+        "rust"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "pipeline:.github/workflows/docs.yml",
+      "name": "docs.yml",
+      "type": "pipeline",
+      "filePath": ".github/workflows/docs.yml",
+      "summary": "The manual (docs/manual/), mdBook, on GitHub Pages: on pull requests that touch it, build it, so broken links and missing pages show up before the merge; on pushes to main that touch it, and by hand, build it and publish it to https://mateusrdp.github.io/oxiguitar-musicxml/.",
+      "tags": [
+        "docs",
+        "mdbook",
+        "github-pages"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "pipeline:.github/workflows/fuzz.yml",
+      "name": "fuzz.yml",
+      "type": "pipeline",
+      "filePath": ".github/workflows/fuzz.yml",
+      "summary": "Fuzzes the reader and the writer (fuzz/README.md): four minutes each on a pull request that touches them, as long as asked when started by hand (at most 340 minutes per target). seeds.sh puts the repository's fixtures in each target's corpus first; an allocation limit and a per-input timeout guard the run.",
+      "tags": [
+        "fuzz",
+        "security",
+        "github-actions"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "pipeline:.github/workflows/publish.yml",
+      "name": "publish.yml",
+      "type": "pipeline",
+      "filePath": ".github/workflows/publish.yml",
+      "summary": "Tells the package repositories when the maintainer publishes a release (#165): oxiguitar-packages' reusable plugin-publish.yml workflow checks the release holds every file and sum, then sends the event. It needs the secret PACKAGES_TOKEN; without it nothing is sent and the run says so. Not submitted to winget (no third parties for now).",
+      "tags": [
+        "release",
+        "packaging"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "pipeline:.github/workflows/release.yml",
+      "name": "release.yml",
+      "type": "pipeline",
+      "filePath": ".github/workflows/release.yml",
+      "summary": "Test builds and releases (#165, #223): oxiguitar-packages' reusable plugin-release.yml workflow runs build-oxp.sh on Linux (x86_64, ARM64), Windows (x86_64, ARM64) and macOS and makes, from the plugin file, a zip per target, a .deb and an .rpm, a per-user Windows installer, a macOS .pkg and SHA256SUMS. On a pull request and on pushes to develop or main the files stay under the run for 14 days as ~dev test builds; on a pushed v* tag a DRAFT release holds all of it, and publishing the draft starts publish.yml.",
+      "tags": [
+        "release",
+        "packaging",
+        "cross-platform"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "config:Cargo.toml",
+      "name": "Cargo.toml",
+      "type": "config",
+      "filePath": "Cargo.toml",
+      "summary": "The crate, oxiguitar-musicxml-plugin: an ordinary library for tests, and musicxml.oxp when built with --features oxp --crate-type cdylib (build-oxp.sh). The SDK oxiguitar-plugin and the score model oxiguitar-model at OxiGuitar's tag v0.29.0 (git; nothing of OxiGuitar's is on crates.io); MusicXML 4.0 read and written with the musicxml crate (1.1.2, MIT), exactly as published; compressed files with the zip crate (pure-Rust deflate, no zstd C library). The fuzz targets have a workspace of their own, excluded here. unsafe is denied rather than forbidden — export_plugin! allows it on the two attributes it generates, and nowhere else.",
+      "tags": [
+        "cargo",
+        "dependencies",
+        "rust"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "config:manifest.json",
+      "name": "manifest.json",
+      "type": "config",
+      "filePath": "manifest.json",
+      "summary": "The plugin's manifest, interface 3.0: id oxiguitar.musicxml, two formats — musicxml (.musicxml, .xml) and mxl (.mxl), both read and written — each recognised by the signatures the host checks without loading the plugin: the XML's first element (score-partwise or score-timewise) for plain files, the container's root file for archives, since .mxl and MuseScore's .mscz share the ZIP layout. It travels inside every .oxp file.",
+      "tags": [
+        "manifest",
+        "plugin",
+        "interface",
+        "signatures"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:build-oxp.sh",
+      "name": "build-oxp.sh",
+      "type": "file",
+      "filePath": "build-oxp.sh",
+      "summary": "Builds the plugin's release file for the system this runs on: dist/musicxml-VERSION-SYSTEM-ARCH.oxp, named the way OxiGuitar's plugins are. On macOS it builds both processors and joins them into one universal file; on Windows it runs from Git Bash. .github/workflows/release.yml runs it on each system.",
+      "tags": [
+        "build",
+        "packaging",
+        "shell"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:build-oxp.sh:pack",
+      "name": "pack",
+      "type": "function",
+      "filePath": "build-oxp.sh",
+      "summary": "The .oxp file (mateusrdp/oxiguitar#347): an uncompressed tar archive holding manifest.json first, the library second as plugin.so, plugin.dll or plugin.dylib, then the ui and assets folders beside the manifest, if there are any. COPYFILE_DISABLE keeps macOS's tar from adding ._ files.",
+      "tags": [
+        "packaging",
+        "tar",
+        "oxp"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:build-oxp.sh:build",
+      "name": "build",
+      "type": "function",
+      "filePath": "build-oxp.sh",
+      "summary": "The release build itself: cargo rustc --locked --release --features oxp --crate-type cdylib, for one target or as called.",
+      "tags": [
+        "build",
+        "cargo"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:clippy.toml",
+      "name": "clippy.toml",
+      "type": "config",
+      "filePath": "clippy.toml",
+      "summary": "Clippy's policy: the minimum supported Rust version (1.99, the one rustup gives), and unwrap, expect, panic and indexing allowed in tests only — the library itself keeps them out.",
+      "tags": [
+        "clippy",
+        "lint",
+        "policy"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:deny.toml",
+      "name": "deny.toml",
+      "type": "config",
+      "filePath": "deny.toml",
+      "summary": "cargo-deny's policy: which licences may appear (every one compatible with GPL-3.0), no known security advisories, and which sources a dependency may come from — counted over the six targets the plugin builds and ships, so dependencies no build compiles (such as libfuzzer-sys under cfg(fuzzing)) are not counted.",
+      "tags": [
+        "cargo-deny",
+        "licence",
+        "policy"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:rustfmt.toml",
+      "name": "rustfmt.toml",
+      "type": "config",
+      "filePath": "rustfmt.toml",
+      "summary": "rustfmt's style for the whole repository — edition 2024, 100 columns, field-init shorthand — so every machine formats the same.",
+      "tags": [
+        "rustfmt",
+        "style"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:README.md",
+      "name": "README.md",
+      "type": "document",
+      "filePath": "README.md",
+      "summary": "What the plugin is: OxiGuitar opens what MuseScore, Finale, Sibelius, Dorico or Guitar Pro export as MusicXML, and saves scores they can open. A part the file marks as a guitar or a bass opens as tablature, keeping the file's strings, frets and tuning, or fingered by OxiGuitar as it opens; every other pitched part is fingered too but shows notation until its tablature is turned on; drums open as drums. Saved guitars are written as a notation staff and a tablature staff, so the fingering survives, and OxiGuitar says first about anything MusicXML can't hold.",
+      "tags": [
+        "readme",
+        "usage"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:CHANGELOG.md",
+      "name": "CHANGELOG.md",
+      "type": "document",
+      "filePath": "CHANGELOG.md",
+      "summary": "Every version's changes, Keep a Changelog format: the unreleased security fixes (serde_json 1.0.157, RUSTSEC-2026-0649 and -0650), 0.4.1 — the manifest naming the manual, the SDK at v0.29.0 — and the versions before it.",
+      "tags": [
+        "changelog",
+        "releases"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:CLAUDE.md",
+      "name": "CLAUDE.md",
+      "type": "document",
+      "filePath": "CLAUDE.md",
+      "summary": "The standing rules for agent sessions in this repository: read the prompt, work on a branch off develop, follow the OxiGuitar project's directives (claude/START-HERE.md is the source of truth for decisions), run the tests, and never run the app — the maintainer builds and runs it.",
+      "tags": [
+        "agents",
+        "rules"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:CONTRIBUTING.md",
+      "name": "CONTRIBUTING.md",
+      "type": "document",
+      "filePath": "CONTRIBUTING.md",
+      "summary": "How to help: pull requests are welcome from anyone, reviewed by the maintainer; this repository follows OxiGuitar's contributing guide (code standards, file headers, test files, design principles), and what follows is the part every pull request meets first — tests and the Features page in the same change, the changelog.",
+      "tags": [
+        "contributing",
+        "process"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/README.md",
+      "name": "README.md",
+      "type": "document",
+      "filePath": "docs/manual/src/README.md",
+      "summary": "The manual's front page: OxiGuitar swaps scores with other notation programs — it opens what MuseScore, Finale, Sibelius, Dorico or Guitar Pro export as MusicXML, and saves scores those programs can open. It reads and writes .musicxml and .xml files, and compressed .mxl files. It only handles files; it makes no sound.",
+      "tags": [
+        "manual",
+        "overview"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/SUMMARY.md",
+      "name": "SUMMARY.md",
+      "type": "document",
+      "filePath": "docs/manual/src/SUMMARY.md",
+      "summary": "The manual's table of contents: the front page and its chapters — how to use it, architecture and strategy, requirements and assumptions, installing, features and their tests, testing, credits.",
+      "tags": [
+        "manual",
+        "navigation"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/use-cases.md",
+      "name": "use-cases.md",
+      "type": "document",
+      "filePath": "docs/manual/src/use-cases.md",
+      "summary": "How to use the plugin, step by step: check it is installed (Tools → Plugins…), open a MusicXML file — the host recognises it from its contents, not its extension — and save one back, uncompressed or compressed, with what MusicXML can't hold named first.",
+      "tags": [
+        "manual",
+        "usage"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/how-it-works.md",
+      "name": "how-it-works.md",
+      "type": "document",
+      "filePath": "docs/manual/src/how-it-works.md",
+      "summary": "The architecture: the plugin is one file with a reader and a writer on top of the musicxml Rust library, with the parts around it written here — compressed archives, text encodings, and the decision about which parts are guitars, basses, drums or something else. The strategy is to use the library as published and handle its gaps in the plugin's own code, instead of forking it; the file type is decided from the first element of the XML, never from the extension.",
+      "tags": [
+        "manual",
+        "architecture"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/requirements.md",
+      "name": "requirements.md",
+      "type": "document",
+      "filePath": "docs/manual/src/requirements.md",
+      "summary": "What the plugin needs: OxiGuitar 0.25 or later (the plugin asks for interface 3.0), and Windows, macOS or Linux — and the assumptions it makes about the files it reads and writes.",
+      "tags": [
+        "manual",
+        "requirements"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/install.md",
+      "name": "install.md",
+      "type": "document",
+      "filePath": "docs/manual/src/install.md",
+      "summary": "How to install the plugin: you need OxiGuitar first. From a release, each release has a zip for each system (Linux, Windows and macOS; Linux and Windows for x86_64 and ARM64), a .deb, .rpm and Flatpak for Linux, a per-user Windows setup, a macOS .pkg, and SHA256SUMS to check the downloads against; the plugin file goes into OxiGuitar's plugins folder.",
+      "tags": [
+        "manual",
+        "install"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/features.md",
+      "name": "features.md",
+      "type": "document",
+      "filePath": "docs/manual/src/features.md",
+      "summary": "Everything the plugin does and the tests that check it, one row per feature, with the test names cargo test prints and the stage of scripts/test-all.py that runs them: reading (parts as tracks, staves, strings, time, marks), writing (notation and tablature staves, transposition, losses named), the signatures that recognise the files, and the fuzzing that keeps the reader honest. The script fails when a feature here names no test, or names a test that doesn't exist.",
+      "tags": [
+        "manual",
+        "features",
+        "tests"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/manual/src/testing.md",
+      "name": "testing.md",
+      "type": "document",
+      "filePath": "docs/manual/src/testing.md",
+      "summary": "How to run every test of the repository with one command (python3 scripts/test-all.py), on your own machine and your own corpus; what each stage checks — the contract suite through OxiGuitar's own plugin host, the read/write round trips, the corpus, the Features page — and how to report a failure when something does.",
+      "tags": [
+        "manual",
+        "testing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/manual/src/credits.md",
+      "name": "credits.md",
+      "type": "document",
+      "filePath": "docs/manual/src/credits.md",
+      "summary": "The people and projects the plugin is built on: the musicxml crate (MusicXML 4.0, MIT), the zip crate, and OxiGuitar's own SDK and model, each with its authors, what it does here and its licence.",
+      "tags": [
+        "manual",
+        "credits",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:fuzz/Cargo.toml",
+      "name": "Cargo.toml",
+      "type": "config",
+      "filePath": "fuzz/Cargo.toml",
+      "summary": "The fuzz targets' own package (oxiguitar-musicxml-fuzz, not published), with libfuzzer-sys and the plugin itself, and a workspace of its own so the main one never builds libFuzzer. Two binaries: read and write.",
+      "tags": [
+        "fuzz",
+        "cargo",
+        "workspace"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:fuzz/README.md",
+      "name": "README.md",
+      "type": "document",
+      "filePath": "fuzz/README.md",
+      "summary": "How to fuzz: two targets run with cargo-fuzz on nightly Rust — read takes any bytes as MusicXML or compressed MusicXML and must answer an error or a score, never a panic; write reads whatever reads and writes it back, plain and compressed, and reads again. seeds.sh puts the repository's fixtures in each target's corpus first.",
+      "tags": [
+        "fuzz",
+        "docs",
+        "cargo-fuzz"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:fuzz/seeds.sh",
+      "name": "seeds.sh",
+      "type": "file",
+      "filePath": "fuzz/seeds.sh",
+      "summary": "Puts the repository's fixtures into each fuzz target's corpus (fuzz/corpus/read and write), so a fuzz run starts from real MusicXML files and not from nothing.",
+      "tags": [
+        "fuzz",
+        "corpus",
+        "shell"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:.github/dependabot.yml",
+      "name": "dependabot.yml",
+      "type": "config",
+      "filePath": ".github/dependabot.yml",
+      "summary": "Weekly version updates for the Rust crates and the workflows' actions, as pull requests into develop, at most five open at a time. OxiGuitar's own crates (SDK, host, model, test kit) are left alone: they come from a git tag of OxiGuitar's repository, moved by hand with each release.",
+      "tags": [
+        "dependabot",
+        "updates",
+        "dependencies"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:.github/pull_request_template.md",
+      "name": "pull_request_template.md",
+      "type": "document",
+      "filePath": ".github/pull_request_template.md",
+      "summary": "What every pull request fills in: what changed (with the issue or roadmap item linked), how to try it, and the checklist — tests added or updated, docs, CHANGELOG.md and ROADMAP.md updated, CREDITS.md for anything ported or newly depended on, no test-corpus files, no network use outside user-started downloads.",
+      "tags": [
+        "pull-request",
+        "template",
+        "process"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/design.md",
+      "name": "design.md",
+      "type": "document",
+      "filePath": "docs/design.md",
+      "summary": "The plugin's design, as decided by Mateus (8 Nov 2026): which parts get tablature (guitars and basses show theirs; every other pitched part gets a guitar's strings and is fingered as it opens, #157, but shows notation until the user turns tablature on; drums get no strings), the musicxml crate as the library (1.1.2, MIT, MusicXML 4.0), what is written (each fretted staff as a notation staff and a tablature staff with string, fret, tuning and capo), and recognising the files with plugin interface 1.7 signatures (oxiguitar#253).",
+      "tags": [
+        "design",
+        "decisions",
+        "architecture"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "config:docs/manual/book.toml",
+      "name": "book.toml",
+      "type": "config",
+      "filePath": "docs/manual/book.toml",
+      "summary": "The manual's mdBook configuration: title, authors, light default theme with navy dark, search on, and the links back to the repository and to editing a page on GitHub. .github/workflows/docs.yml builds and publishes it.",
+      "tags": [
+        "mdbook",
+        "manual",
+        "configuration"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:fixtures/oxiguitar-test.musicxml",
+      "name": "oxiguitar-test.musicxml",
+      "type": "file",
+      "filePath": "fixtures/oxiguitar-test.musicxml",
+      "summary": "OxiGuitar's own MusicXML test file, written by hand for the reader's tests and free to use like the rest of the repository: a score-partwise 4.0 document the read/write tests read, write back and read again.",
+      "tags": [
+        "fixture",
+        "test-data",
+        "musicxml"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:fuzz/fuzz_targets/read.rs",
+      "name": "read.rs",
+      "type": "file",
+      "filePath": "fuzz/fuzz_targets/read.rs",
+      "summary": "The read fuzz target: any bytes, read as MusicXML or compressed MusicXML. The only rule is the one a reader lives by — an error or a score, never a panic, a hang or an allocation of what the file claims.",
+      "tags": [
+        "fuzz",
+        "reader",
+        "libfuzzer"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:fuzz/fuzz_targets/write.rs",
+      "name": "write.rs",
+      "type": "file",
+      "filePath": "fuzz/fuzz_targets/write.rs",
+      "summary": "The write fuzz target: whatever a file reads into is written back, plain and compressed, and what was written reads again. A score that was read can be written, and what was written reads.",
+      "tags": [
+        "fuzz",
+        "writer",
+        "libfuzzer"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:tests/contract.rs",
+      "name": "contract.rs",
+      "type": "file",
+      "filePath": "tests/contract.rs",
+      "summary": "The contract suite: builds this crate as an .oxp file and checks it through OxiGuitar's own plugin host, as the app would load it — and that its signatures recognise MusicXML only (the fixture file reads, a foreign file does not). cargo test runs it with the rest.",
+      "tags": [
+        "contract",
+        "testing",
+        "plugin-host"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:tests/corpus.rs",
+      "name": "corpus.rs",
+      "type": "file",
+      "filePath": "tests/corpus.rs",
+      "summary": "The corpus test: every MusicXML file in the corpus (OXIGUITAR_CORPUS, or corpus/files/; never committed), plain or compressed, recognised by its contents as the manifest's signatures do, reads, writes and reads back the same. Any other file is left alone; with no corpus it checks nothing unless OXIGUITAR_CORPUS_REQUIRED is set.",
+      "tags": [
+        "corpus",
+        "testing",
+        "round-trip"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:tests/read_write.rs",
+      "name": "read_write.rs",
+      "type": "file",
+      "filePath": "tests/read_write.rs",
+      "summary": "Reading the repository's own MusicXML file, writing it back, and reading damaged files: the header, parts and bars, notes and their strings and frets, time and tuplets, marks, lyrics and chord symbols, and what the reader names in its log when a file holds something the score can't carry.",
+      "tags": [
+        "round-trip",
+        "testing",
+        "reader",
+        "writer"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "config:tests/suite.json",
+      "name": "suite.json",
+      "type": "config",
+      "filePath": "tests/suite.json",
+      "summary": "What scripts/test-all.py runs for this repository: the musicxml plugin (package oxiguitar-musicxml-plugin, library oxiguitar_musicxml_plugin), and the corpus stage — .musicxml and .mxl files through the newest core, written back as musicxml and mxl, read by the guitarpro plugin too.",
+      "tags": [
+        "testing",
+        "suite",
+        "configuration"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:tests/support/corpus.rs",
+      "name": "corpus.rs",
+      "type": "file",
+      "filePath": "tests/support/corpus.rs",
+      "summary": "The test corpus support, included with #[path]: finds the corpus (OXIGUITAR_CORPUS, or corpus/files/), walks it recursively, takes the files a test understands and skips the rest, checks every file even after one fails, and writes corpus-NAME.json for the runner's summary when OXIGUITAR_TEST_REPORT_DIR is set. The same file is in every OxiGuitar repository.",
+      "tags": [
+        "corpus",
+        "testing",
+        "support"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/test-all.py",
+      "type": "file",
+      "name": "test-all.py",
+      "filePath": "scripts/test-all.py",
+      "summary": "Runs every test of the repository with one command, on your own corpus: cargo test over the whole workspace with a progress bar, the plugin against the newest release of OxiGuitar (fetched into a shared cache, built, checked with oxiguitar-plugin-test, and corpus files converted through oxiguitar-cli), the extra stages tests/suite.json names, and a check that every feature on the manual's Features page has a test. Writes summary.md, test-all.log and corpus-*.json to target/test-all/<time>/; exit 0 passed, 1 failed, 2 could not start. The same file in every OxiGuitar repository.",
+      "tags": [
+        "testing",
+        "python",
+        "ci",
+        "corpus"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Python 3.8+, standard library only; long-running commands are streamed line by line into the log while a progress bar redraws on the terminal."
+    },
+    {
+      "id": "file:scripts/apt-install.sh",
+      "type": "file",
+      "name": "apt-install.sh",
+      "filePath": "scripts/apt-install.sh",
+      "summary": "Installs packages on a GitHub Actions Ubuntu runner without letting a bad mirror fail the job: apt is never stopped for being slow, only for being stuck — its download folders are watched and it is stopped and retried when they stop growing, each retry moves the used mirror to the back of the list, and what a try downloaded stays in apt's cache. The same file in every OxiGuitar repository.",
+      "tags": [
+        "ci",
+        "shell",
+        "apt",
+        "infrastructure"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:scripts/test-all.py:Cargo",
+      "type": "class",
+      "name": "Cargo",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        312,
+        469
+      ],
+      "summary": "Drives cargo for the Rust half of the run: builds every test binary with cargo test --no-run (learning which package and target each one is from the JSON compiler-artifact messages), lists the tests that would run and the ignored ones, then runs them with --no-fail-fast, parsing results, failure output and crashes as they stream.",
+      "tags": [
+        "cargo",
+        "testing",
+        "rust"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "class:scripts/test-all.py:Out",
+      "type": "class",
+      "name": "Out",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        69,
+        136
+      ],
+      "summary": "The terminal and the log file: every line goes to both, with colour and a redrawn progress bar on a real terminal (or a line every 30 s otherwise), a lock so streamed output from threads stays intact, and ANSI sequences turned on for Windows consoles.",
+      "tags": [
+        "output",
+        "logging",
+        "progress-bar"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/apt-install.sh:rotate_mirrors",
+      "type": "function",
+      "name": "rotate_mirrors",
+      "filePath": "scripts/apt-install.sh",
+      "lineRange": [
+        95,
+        124
+      ],
+      "summary": "Moves the mirror with the best priority to the back of /etc/apt/apt-mirrors.txt and renumbers the list, so the next try fetches from a different mirror; mirrors without a priority count as last, as apt does.",
+      "tags": [
+        "apt",
+        "mirrors",
+        "ci"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/apt-install.sh:watched_apt",
+      "type": "function",
+      "name": "watched_apt",
+      "filePath": "scripts/apt-install.sh",
+      "lineRange": [
+        66,
+        91
+      ],
+      "summary": "Runs apt-get in the background while watching the bytes in its download folders: returns apt's status when it finishes, or 124 after killing it when nothing has downloaded for STALL seconds (default 120).",
+      "tags": [
+        "apt",
+        "watchdog",
+        "ci"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:build_plugin_files",
+      "type": "function",
+      "name": "build_plugin_files",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        773,
+        799
+      ],
+      "summary": "Builds this repository's plugins as .oxp files for this system (or the bare library for an older core that reads it), packing each with pack_plugin.",
+      "tags": [
+        "build",
+        "plugin",
+        "oxp"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:cache_dir",
+      "type": "function",
+      "name": "cache_dir",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        686,
+        697
+      ],
+      "summary": "Where fetched releases of the core are kept between runs, shared by every OxiGuitar repository on the machine (~/.cache/oxiguitar-test-all, the macOS and Windows cache folders, or OXIGUITAR_TEST_CACHE).",
+      "tags": [
+        "cache",
+        "platform",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:cargo_with_progress",
+      "type": "function",
+      "name": "cargo_with_progress",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        668,
+        683
+      ],
+      "summary": "Runs a cargo command with --message-format=json-render-diagnostics, counting compiler-artifact messages to drive a progress bar.",
+      "tags": [
+        "cargo",
+        "progress-bar",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:check_features",
+      "type": "function",
+      "name": "check_features",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        589,
+        619
+      ],
+      "summary": "Checks every feature on the Features page names at least one test and every test it names exists; tokens may be system-qualified (linux:...) or name a stage:, and tests for other systems are listed separately, not as problems.",
+      "tags": [
+        "features",
+        "validation",
+        "testing"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:corpus_through_core",
+      "type": "function",
+      "name": "corpus_through_core",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        880,
+        971
+      ],
+      "summary": "The big corpus stage: every corpus file through the newest core's oxiguitar-cli in a scratch OXIGUITAR_HOME — detected, read with info, then converted to each of our formats and read back twice more, the third trip changing nothing the second wrote; writes corpus-through-core.json with a failure per file (size, SHA-256, last error lines).",
+      "tags": [
+        "corpus",
+        "conversion",
+        "testing",
+        "cli"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:scripts/test-all.py:describe_corpus",
+      "type": "function",
+      "name": "describe_corpus",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        262,
+        280
+      ],
+      "summary": "Walks the corpus folder recursively and logs every file's path, size and SHA-256 (skipping hashes above 64 MB), returning totals by extension for the summary.",
+      "tags": [
+        "corpus",
+        "hashing",
+        "reporting"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:env_info",
+      "type": "function",
+      "name": "env_info",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        977,
+        1013
+      ],
+      "summary": "The environment block of the summary: runner version, repository, date, system, python, rustc, cargo, git commit, branch and dirty state, options, set OXIGUITAR_* variables, and corpus totals.",
+      "tags": [
+        "reporting",
+        "environment",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:fetch_readers",
+      "type": "function",
+      "name": "fetch_readers",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        863,
+        877
+      ],
+      "summary": "Downloads the newest releases of other format plugins through the core release's own scripts/released-plugins.sh, so files of their formats can be written in ours.",
+      "tags": [
+        "readers",
+        "download",
+        "corpus"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:info_text",
+      "type": "function",
+      "name": "info_text",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        830,
+        848
+      ],
+      "summary": "oxiguitar-cli info --bars on a score file: the score's structure bar by bar, with the file's own name replaced by FILE and the import log left out, so two readings of the same file compare equal.",
+      "tags": [
+        "cli",
+        "comparison",
+        "corpus"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:latest_core_tag",
+      "type": "function",
+      "name": "latest_core_tag",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        629,
+        651
+      ],
+      "summary": "The tag of the newest published release of OxiGuitar (pre-releases count, until v1.0): GitHub's releases API first, falling back to git ls-remote when the API does not answer.",
+      "tags": [
+        "github",
+        "releases",
+        "network"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:main",
+      "type": "function",
+      "name": "main",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        1159,
+        1385
+      ],
+      "summary": "The entry point: parses options, loads suite.json, sets up the corpus and environment, skips everything for a plugin of another system, then runs the setup steps, the cargo build, list and run, the plugin stages (core, plugin files, contract, corpus through the core), suite.json's extra stages, the features-page check, and writes the summary; returns 0 passed, 1 failed, 2 could not start.",
+      "tags": [
+        "entry-point",
+        "orchestration",
+        "testing"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:scripts/test-all.py:pack_plugin",
+      "type": "function",
+      "name": "pack_plugin",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        749,
+        770
+      ],
+      "summary": "Writes a plugin .oxp file: an uncompressed ustar tar of the manifest as manifest.json, the built library as plugin.so, plugin.dll or plugin.dylib, then the ui and assets folders in name order — the file format OxiGuitar 0.23 and later read.",
+      "tags": [
+        "packaging",
+        "tar",
+        "oxp"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:parse_features",
+      "type": "function",
+      "name": "parse_features",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        558,
+        579
+      ],
+      "summary": "Reads the manual's Features page tables into (feature, [test ids]) rows, taking the test names from the Tests column's backticked tokens.",
+      "tags": [
+        "features",
+        "parsing",
+        "documentation"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:plugin_names",
+      "type": "function",
+      "name": "plugin_names",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        851,
+        860
+      ],
+      "summary": "The names this repository's plugin manifests give (what oxiguitar-cli detect prints), read from each manifest.",
+      "tags": [
+        "plugin",
+        "manifest",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:prepare_core",
+      "type": "function",
+      "name": "prepare_core",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        700,
+        735
+      ],
+      "summary": "A checkout of the core — the newest release into the shared cache, or the --core DIR the user gives — with oxiguitar-cli and oxiguitar-plugin-test built; returns None with a note when it cannot be had (no network, or the core does not build here).",
+      "tags": [
+        "core",
+        "build",
+        "cache"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:run_capture",
+      "type": "function",
+      "name": "run_capture",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        151,
+        164
+      ],
+      "summary": "Runs a short command and returns (exit status, output), never raising: 127 when the program is not found, 124 on timeout, 126 on other OS errors. Resolves the program along PATH first, so Windows does not pick up System32's bash before Git's.",
+      "tags": [
+        "subprocess",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:run_contract",
+      "type": "function",
+      "name": "run_contract",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        802,
+        827
+      ],
+      "summary": "Runs the newest core's oxiguitar-plugin-test checker on each built plugin file, with the plugins they need beside them (--with), collecting FAIL lines; skipped when the checker cannot load them.",
+      "tags": [
+        "contract",
+        "testing",
+        "plugin"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:run_setup",
+      "type": "function",
+      "name": "run_setup",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        523,
+        549
+      ],
+      "summary": "Runs a setup step from suite.json before the build: fetches or builds something the tests need, and with env_from_stdout turns the step's last printed line into an environment variable for everything after it.",
+      "tags": [
+        "testing",
+        "setup",
+        "suite"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:run_stage",
+      "type": "function",
+      "name": "run_stage",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        475,
+        520
+      ],
+      "summary": "Runs one command from suite.json's stages: skipped when it is for another system, needs a missing tool, or its ready check fails; an advisory stage (a speed budget) that fails is reported but does not fail the run.",
+      "tags": [
+        "testing",
+        "stages",
+        "suite"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/test-all.py:stream",
+      "type": "function",
+      "name": "stream",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        167,
+        183
+      ],
+      "summary": "Runs a long command, sending every output line to the log and to a callback as it arrives, and returns its exit status (127 when the program is missing).",
+      "tags": [
+        "subprocess",
+        "streaming",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:tail",
+      "type": "function",
+      "name": "tail",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        1027,
+        1044
+      ],
+      "summary": "The lines worth reading of a failure: backtraces left out (they are in the log), head and tail kept when there are too many.",
+      "tags": [
+        "reporting",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:this_os",
+      "type": "function",
+      "name": "this_os",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        209,
+        218
+      ],
+      "summary": "The OS the tests are built for and run on — linux, macos or windows — read from the Rust host triple, falling back to platform.system().",
+      "tags": [
+        "platform",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/test-all.py:write_summary",
+      "type": "function",
+      "name": "write_summary",
+      "filePath": "scripts/test-all.py",
+      "lineRange": [
+        1047,
+        1153
+      ],
+      "summary": "Writes target/test-all/<time>/summary.md: the result line, environment table, stage table, failure details, contract failures, per-corpus-test tables with failing files and their hashes, the features-page check, and the 'Reporting a problem' steps; returns whether everything passed.",
+      "tags": [
+        "reporting",
+        "summary",
+        "documentation"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:scripts/apt-install.sh:downloaded",
+      "name": "downloaded",
+      "type": "function",
+      "filePath": "scripts/apt-install.sh",
+      "summary": "Bytes in apt's download folders, partial files included — what watched_apt measures to tell whether apt is still downloading or has stalled.",
+      "tags": [
+        "shell",
+        "apt",
+        "helper"
+      ],
+      "complexity": "simple"
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:src/instruments.rs",
+      "target": "class:src/instruments.rs:Kind",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/instruments.rs",
+      "target": "class:src/instruments.rs:Clues",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/instruments.rs",
+      "target": "function:src/instruments.rs:kind",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "class:src/lib.rs:MusicXml",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "function:src/lib.rs:read",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "function:src/lib.rs:write",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:is_archive",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:score_xml",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:archive",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "class:src/read.rs:Imported",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "function:src/read.rs:read",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "class:src/read.rs:Reader",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:decode",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:unescape",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:escape",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/log.rs",
+      "target": "class:src/log.rs:Log",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/log.rs",
+      "target": "function:src/log.rs:place",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:note_value",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:note_type",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:exact",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:fill",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:from_divisions",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "function:src/write.rs:write",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "class:src/write.rs:Writer",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "class:src/write.rs:Layout",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:build-oxp.sh",
+      "target": "function:build-oxp.sh:pack",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:build-oxp.sh",
+      "target": "function:build-oxp.sh:build",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/README.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/use-cases.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/how-it-works.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/requirements.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/install.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/features.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/testing.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/SUMMARY.md",
+      "target": "document:docs/manual/src/credits.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/README.md",
+      "target": "document:docs/manual/src/use-cases.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:scripts/apt-install.sh",
+      "target": "function:scripts/apt-install.sh:rotate_mirrors",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/apt-install.sh",
+      "target": "function:scripts/apt-install.sh:watched_apt",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "class:scripts/test-all.py:Cargo",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "class:scripts/test-all.py:Out",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:build_plugin_files",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:cache_dir",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:cargo_with_progress",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:check_features",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:corpus_through_core",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:describe_corpus",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:env_info",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:fetch_readers",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:info_text",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:latest_core_tag",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:main",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:pack_plugin",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:parse_features",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:plugin_names",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:prepare_core",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:run_capture",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:run_contract",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:run_setup",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:run_stage",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:stream",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:tail",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:this_os",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/test-all.py",
+      "target": "function:scripts/test-all.py:write_summary",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/apt-install.sh",
+      "target": "function:scripts/apt-install.sh:downloaded",
+      "type": "contains",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/ci.yml",
+      "target": "file:scripts/apt-install.sh",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/ci.yml",
+      "target": "file:scripts/test-all.py",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:tests/suite.json",
+      "target": "file:scripts/test-all.py",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "document:CONTRIBUTING.md",
+      "target": "file:scripts/test-all.py",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "file:scripts/test-all.py",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:scripts/test-all.py",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/testing.md",
+      "target": "file:scripts/test-all.py",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "file:scripts/test-all.py",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/instruments.rs",
+      "target": "class:src/instruments.rs:Kind",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/instruments.rs",
+      "target": "class:src/instruments.rs:Clues",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/instruments.rs",
+      "target": "function:src/instruments.rs:kind",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "class:src/lib.rs:MusicXml",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "function:src/lib.rs:read",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "function:src/lib.rs:write",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:is_archive",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:score_xml",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/mxl.rs",
+      "target": "function:src/mxl.rs:archive",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "class:src/read.rs:Imported",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "function:src/read.rs:read",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "class:src/read.rs:Reader",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:decode",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:unescape",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/text.rs",
+      "target": "function:src/text.rs:escape",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/log.rs",
+      "target": "class:src/log.rs:Log",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/log.rs",
+      "target": "function:src/log.rs:place",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:note_value",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:note_type",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:exact",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:fill",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/time.rs",
+      "target": "function:src/time.rs:from_divisions",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "function:src/write.rs:write",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "class:src/write.rs:Writer",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "class:src/write.rs:Layout",
+      "type": "exports",
+      "weight": 0.8,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:tests/contract.rs",
+      "type": "tested_by",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:tests/corpus.rs",
+      "type": "tested_by",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:tests/read_write.rs",
+      "type": "tested_by",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:src/lib.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/design.md",
+      "target": "file:src/lib.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/design.md",
+      "target": "file:src/instruments.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/design.md",
+      "target": "file:src/write.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/how-it-works.md",
+      "target": "file:src/lib.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/how-it-works.md",
+      "target": "file:src/read.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/how-it-works.md",
+      "target": "file:src/write.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/how-it-works.md",
+      "target": "file:src/mxl.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/lib.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/read.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/write.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/instruments.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/mxl.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/text.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/time.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:src/log.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:tests/contract.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:tests/corpus.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:docs/manual/src/features.md",
+      "target": "file:tests/read_write.rs",
+      "type": "documents",
+      "weight": 0.5,
+      "direction": "forward"
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "pipeline:.github/workflows/ci.yml",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "config:Cargo.toml",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:.github/pull_request_template.md",
+      "target": "document:CHANGELOG.md",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:fuzz/README.md",
+      "target": "file:fuzz/fuzz_targets/read.rs",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "document:fuzz/README.md",
+      "target": "file:fuzz/fuzz_targets/write.rs",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:tests/read_write.rs",
+      "target": "file:fixtures/oxiguitar-test.musicxml",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:tests/contract.rs",
+      "target": "file:fixtures/oxiguitar-test.musicxml",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "file:tests/corpus.rs",
+      "target": "file:tests/support/corpus.rs",
+      "type": "references",
+      "weight": 1,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/docs.yml",
+      "target": "config:docs/manual/book.toml",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/release.yml",
+      "target": "file:build-oxp.sh",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/fuzz.yml",
+      "target": "file:fuzz/seeds.sh",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "pipeline:.github/workflows/fuzz.yml",
+      "target": "config:fuzz/Cargo.toml",
+      "type": "depends_on",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:Cargo.toml",
+      "target": "file:src/lib.rs",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:clippy.toml",
+      "target": "file:src/lib.rs",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:rustfmt.toml",
+      "target": "file:src/lib.rs",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:deny.toml",
+      "target": "config:Cargo.toml",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:manifest.json",
+      "target": "file:src/lib.rs",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "config:.github/dependabot.yml",
+      "target": "config:Cargo.toml",
+      "type": "configures",
+      "weight": 0.6,
+      "direction": "forward"
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/instruments.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/log.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/mxl.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/read.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/text.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/time.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/write.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "file:src/instruments.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "file:src/log.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/read.rs",
+      "target": "file:src/text.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "file:src/log.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "file:src/text.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/write.rs",
+      "target": "file:src/time.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    }
+  ],
+  "layers": [
+    {
+      "id": "layer:format-conversion",
+      "name": "Reading and Writing MusicXML",
+      "description": "The conversion itself: the musicxml crate's score laid out as OxiGuitar's tracks (and back), the instrument decision that gives parts their strings, the compressed .mxl archive, the text encodings and XML entities around the crate, the durations between MusicXML's note types and OxiGuitar's note values, and the log that names what the file can't hold.",
+      "nodeIds": [
+        "file:src/instruments.rs",
+        "file:src/mxl.rs",
+        "file:src/read.rs",
+        "file:src/text.rs",
+        "file:src/time.rs",
+        "file:src/write.rs",
+        "file:src/log.rs"
+      ]
+    },
+    {
+      "id": "layer:plugin-interface",
+      "name": "Plugin Interface",
+      "description": "What OxiGuitar sees: MusicXml, the plugin loaded as musicxml.oxp, with its reader and writers for both formats, and the manifest that declares the two formats and the signatures the host checks without loading the plugin.",
+      "nodeIds": [
+        "file:src/lib.rs",
+        "config:manifest.json"
+      ]
+    },
+    {
+      "id": "layer:fuzz",
+      "name": "Fuzzing",
+      "description": "What keeps the reader and writer honest against any input: the read target (any bytes, an error or a score, never a panic), the write target (whatever reads is written back and reads again), the seeds that start each target's corpus from the repository's fixtures, and their own cargo-fuzz workspace.",
+      "nodeIds": [
+        "file:fuzz/fuzz_targets/read.rs",
+        "file:fuzz/fuzz_targets/write.rs",
+        "file:fuzz/seeds.sh",
+        "config:fuzz/Cargo.toml",
+        "document:fuzz/README.md"
+      ]
+    },
+    {
+      "id": "layer:testing",
+      "name": "Testing",
+      "description": "How the plugin is checked: the contract suite through OxiGuitar's own plugin host, the read/write round trips on the repository's own fixture and damaged files, the corpus test that reads, writes and reads back every MusicXML file in your corpus, the corpus support they share with every OxiGuitar repository, the suite description, and the one command that runs every test.",
+      "nodeIds": [
+        "file:tests/contract.rs",
+        "file:tests/corpus.rs",
+        "file:tests/read_write.rs",
+        "file:tests/support/corpus.rs",
+        "file:fixtures/oxiguitar-test.musicxml",
+        "config:tests/suite.json",
+        "file:scripts/test-all.py"
+      ]
+    },
+    {
+      "id": "layer:build-and-packaging",
+      "name": "Build and Packaging",
+      "description": "How musicxml.oxp is made and the crate is governed: build-oxp.sh packs the release file for the system it runs on (a universal one on macOS), and Cargo.toml, clippy.toml, deny.toml and rustfmt.toml set the dependencies, lint, licence and format policy.",
+      "nodeIds": [
+        "file:build-oxp.sh",
+        "config:Cargo.toml",
+        "config:clippy.toml",
+        "config:deny.toml",
+        "config:rustfmt.toml"
+      ]
+    },
+    {
+      "id": "layer:ci-pipelines",
+      "name": "CI and Releases",
+      "description": "What guards and ships the repository: CI (format, lint, tests on six systems, licences, and the .oxp proven into a real OxiGuitar), the fuzz workflow, the manual on GitHub Pages, the release workflow that builds every target and the publish workflow that tells the package repositories, plus Dependabot and the apt-install helper CI uses.",
+      "nodeIds": [
+        "pipeline:.github/workflows/ci.yml",
+        "pipeline:.github/workflows/docs.yml",
+        "pipeline:.github/workflows/fuzz.yml",
+        "pipeline:.github/workflows/publish.yml",
+        "pipeline:.github/workflows/release.yml",
+        "config:.github/dependabot.yml",
+        "file:scripts/apt-install.sh"
+      ]
+    },
+    {
+      "id": "layer:project-docs",
+      "name": "Project Documentation",
+      "description": "What the repository is and how to work with it: the README's usage, the changelog, the design as decided, the contributing guide, the pull-request template, and the standing rules for agent sessions.",
+      "nodeIds": [
+        "document:README.md",
+        "document:CHANGELOG.md",
+        "document:docs/design.md",
+        "document:CONTRIBUTING.md",
+        "document:.github/pull_request_template.md",
+        "document:CLAUDE.md"
+      ]
+    },
+    {
+      "id": "layer:user-manual",
+      "name": "User Manual",
+      "description": "The mdBook manual on GitHub Pages: how to use the plugin, its architecture and strategy, requirements and assumptions, installation, its features and their tests, how to run the tests, and the credits for the work it is built on.",
+      "nodeIds": [
+        "config:docs/manual/book.toml",
+        "document:docs/manual/src/README.md",
+        "document:docs/manual/src/SUMMARY.md",
+        "document:docs/manual/src/use-cases.md",
+        "document:docs/manual/src/how-it-works.md",
+        "document:docs/manual/src/requirements.md",
+        "document:docs/manual/src/install.md",
+        "document:docs/manual/src/features.md",
+        "document:docs/manual/src/testing.md",
+        "document:docs/manual/src/credits.md"
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "order": 1,
+      "title": "What the Plugin Is",
+      "description": "oxiguitar-musicxml lets OxiGuitar swap scores with other notation programs: it opens what MuseScore, Finale, Sibelius, Dorico or Guitar Pro export as MusicXML, and saves scores those programs can open. MusicXML is the common language notation programs use; .mxl is the same packed in a ZIP. The host recognises the files from their contents — the XML's first element, or the archive's container — never from the extension.",
+      "nodeIds": [
+        "document:README.md",
+        "config:manifest.json"
+      ]
+    },
+    {
+      "order": 2,
+      "title": "Reading a File",
+      "description": "A file's bytes become UTF-8 whatever the file came in (text.rs decodes UTF-8, UTF-16 and the single-byte encodings older programs declare), a ZIP is opened as an archive first (mxl.rs, with the zip crate — the musicxml crate's own reader panics on some damaged archives), and the musicxml crate parses the rest. Each part becomes a track; a part's notation staff and its tablature staff become one staff that shows both; notes that come with no string keep their pitch.",
+      "nodeIds": [
+        "file:src/read.rs",
+        "file:src/mxl.rs",
+        "file:src/text.rs"
+      ]
+    },
+    {
+      "order": 3,
+      "title": "Which Parts Get Tablature",
+      "description": "The decision as decided (docs/design.md, 8 Nov 2026): parts the file marks as guitars or basses get strings and show their tablature. Every other pitched part — a melody, a piano, a voice — also gets a six-string guitar's strings, so OxiGuitar fingers it as the file opens, but shows notation only until the user turns its tablature on. Drums get no strings. The kind comes from the file's names, sounds, General MIDI programs and tuned strings.",
+      "nodeIds": [
+        "file:src/instruments.rs",
+        "document:docs/design.md"
+      ]
+    },
+    {
+      "order": 4,
+      "title": "Time, Exactly",
+      "description": "MusicXML counts time in divisions per quarter; OxiGuitar counts in whole notes. time.rs turns one into the other, names the one duration that lasts exactly a given length, and fills the lengths the file leaves — rests and gaps — with tuplets when a length needs them, so voices that skip time (backup, forward) are laid out exactly.",
+      "nodeIds": [
+        "file:src/time.rs"
+      ]
+    },
+    {
+      "order": 5,
+      "title": "Writing a Score Back",
+      "description": "Each track is a part; each of its staves is written as a notation staff, a tablature staff, or both, the tablature's notes carrying their string and fret and its staff-details the strings' tuning and the capo, so the fingering survives a round trip. A guitar's usual octave is written as other programs write it: an 8vb clef, pitches an octave up, a transpose of an octave down. What the file can't hold is named in the log first, one entry per kind, counted, with its first place.",
+      "nodeIds": [
+        "file:src/write.rs",
+        "file:src/log.rs"
+      ]
+    },
+    {
+      "order": 6,
+      "title": "The Plugin's Face to OxiGuitar",
+      "description": "MusicXml is what OxiGuitar loads as musicxml.oxp: it hands out its reader for both MusicXML formats and its writers — Plain for uncompressed MusicXML, Compressed for .mxl. read() and write() turn the wire form the plugin interface carries into a score and back. export_plugin! generates the .oxp entry point.",
+      "nodeIds": [
+        "file:src/lib.rs"
+      ]
+    },
+    {
+      "order": 7,
+      "title": "Fuzzing the Reader and Writer",
+      "description": "Two cargo-fuzz targets guard the conversion against any input: read takes any bytes as MusicXML or compressed MusicXML and must answer an error or a score, never a panic, a hang or an allocation of what the file claims; write reads whatever reads and writes it back, plain and compressed, and reads again. seeds.sh starts each target's corpus from the repository's fixtures, and fuzz.yml runs both on pull requests and on demand.",
+      "nodeIds": [
+        "file:fuzz/fuzz_targets/read.rs",
+        "file:fuzz/fuzz_targets/write.rs",
+        "pipeline:.github/workflows/fuzz.yml"
+      ]
+    },
+    {
+      "order": 8,
+      "title": "The Tests, and How to Run Them",
+      "description": "The contract suite builds musicxml.oxp and checks it through OxiGuitar's own plugin host; the read/write tests round-trip the repository's own fixture and read damaged files; the corpus test reads, writes and reads back every MusicXML file in your corpus, skipping what it doesn't understand. One command runs every test: python3 scripts/test-all.py --corpus DIR.",
+      "nodeIds": [
+        "file:tests/contract.rs",
+        "file:tests/read_write.rs",
+        "file:tests/corpus.rs",
+        "file:scripts/test-all.py"
+      ]
+    },
+    {
+      "order": 9,
+      "title": "Building and Shipping",
+      "description": "build-oxp.sh packs the plugin's release file for the system it runs on — a universal one on macOS — and the release workflow runs it on Linux, Windows and macOS to make the zips, the .deb, .rpm, the Windows installer, the macOS .pkg and SHA256SUMS. CI checks format, lint, tests on six systems and licences, and proves the .oxp installs into a real OxiGuitar.",
+      "nodeIds": [
+        "file:build-oxp.sh",
+        "pipeline:.github/workflows/release.yml",
+        "pipeline:.github/workflows/ci.yml"
+      ]
+    },
+    {
+      "order": 10,
+      "title": "The Manual",
+      "description": "The manual on GitHub Pages walks through how to use the plugin, its architecture and strategy — the library as published, its gaps handled in the plugin's own code — its requirements and assumptions, installation, its features and the tests that check them, and the credits for the musicxml, zip and OxiGuitar SDK work it is built on.",
+      "nodeIds": [
+        "document:docs/manual/src/how-it-works.md",
+        "document:docs/manual/src/features.md"
+      ]
+    }
+  ]
+}
