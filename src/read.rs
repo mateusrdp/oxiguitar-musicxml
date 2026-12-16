@@ -1536,8 +1536,6 @@ impl<'a> Reader<'a> {
         // staff's first voice of each bar, and the lyrics.
         let lyrics = Self::place_marks(&mut staves, raw);
         Track {
-            chords_from: Default::default(),
-            chords_voice_index: Default::default(),
             name: if info.name.is_empty() {
                 format!("Track {}", part + 1)
             } else {
@@ -1556,10 +1554,10 @@ impl<'a> Reader<'a> {
             staves,
             chords: std::mem::take(&mut self.diagrams),
             lyrics,
-            plugins: BTreeMap::new(),
-            effects: Vec::new(),
-            play_chords: false,
-            layout: Vec::new(),
+            // No other track's chord diagrams and no chord voice: the
+            // model's defaults say "none" (`usize::MAX`), where 0 would
+            // name the first track.
+            ..Track::default()
         }
     }
 
