@@ -68,6 +68,17 @@ fn reads_the_header_parts_and_bars() {
 }
 
 #[test]
+fn tracks_borrow_no_chord_diagrams_and_have_no_chord_voice() {
+    // MusicXML has neither: each track says "none", never "the first track".
+    let s = score(&fixture());
+    assert!(s.tracks.len() > 1);
+    for t in &s.tracks {
+        assert_eq!(t.chords_from, usize::MAX, "{}", t.name);
+        assert_eq!(t.chords_voice_index, usize::MAX, "{}", t.name);
+    }
+}
+
+#[test]
 fn a_guitar_takes_its_strings_and_frets_from_its_tablature() {
     let s = score(&fixture());
     let g = &s.tracks[0];
