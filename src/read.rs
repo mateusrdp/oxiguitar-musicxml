@@ -725,7 +725,7 @@ impl<'a> Reader<'a> {
                 let voice = c
                     .voice
                     .as_ref()
-                    .map_or("1".to_owned(), |v| v.content.clone());
+                    .map_or_else(|| "1".to_owned(), |v| v.content.clone());
                 let len = time::from_divisions(i64::from(i.duration.content.0), divisions)
                     .unwrap_or(Ratio::ZERO);
                 let beat = RawBeat::rest(len);
@@ -742,7 +742,7 @@ impl<'a> Reader<'a> {
         let voice = c
             .voice
             .as_ref()
-            .map_or("1".to_owned(), |v| v.content.trim().to_owned());
+            .map_or_else(|| "1".to_owned(), |v| v.content.trim().to_owned());
         let len = time::from_divisions(len_div.max(0), divisions).unwrap_or(Ratio::ZERO);
         let tuplet = c.time_modification.as_ref().and_then(|t| {
             let notes = u8::try_from(t.content.actual_notes.content.0).ok()?;
@@ -871,7 +871,7 @@ impl<'a> Reader<'a> {
                     .attributes
                     .number
                     .as_ref()
-                    .map_or("1".to_owned(), |n| n.0.clone());
+                    .map_or_else(|| "1".to_owned(), |n| n.0.clone());
                 let goes_on = matches!(
                     t.syllabic.as_ref().map(|s| &s.content),
                     Some(dt::Syllabic::Begin | dt::Syllabic::Middle)
@@ -1536,8 +1536,6 @@ impl<'a> Reader<'a> {
         // staff's first voice of each bar, and the lyrics.
         let lyrics = Self::place_marks(&mut staves, raw);
         Track {
-            chords_from: Default::default(),
-            chords_voice_index: Default::default(),
             name: if info.name.is_empty() {
                 format!("Track {}", part + 1)
             } else {
@@ -1556,10 +1554,10 @@ impl<'a> Reader<'a> {
             staves,
             chords: std::mem::take(&mut self.diagrams),
             lyrics,
-            plugins: BTreeMap::new(),
-            effects: Vec::new(),
-            play_chords: false,
-            layout: Vec::new(),
+            // No other track's chord diagrams and no chord voice: the
+            // model's defaults say "none" (`usize::MAX`), where 0 would
+            // name the first track.
+            ..Track::default()
         }
     }
 
