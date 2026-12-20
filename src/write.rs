@@ -208,9 +208,7 @@ impl Writer<'_> {
             instruments
         };
         mx::ScorePart {
-            attributes: mx::ScorePartAttributes {
-                id: dt::Id(id.clone()),
-            },
+            attributes: mx::ScorePartAttributes { id: dt::Id(id) },
             content: mx::ScorePartContents {
                 identification: None,
                 part_link: Vec::new(),

@@ -155,7 +155,7 @@ mod tests {
         for cut in 0..z.len() {
             let _ = score_xml(&z[..cut]);
         }
-        let mut flipped = z.clone();
+        let mut flipped = z;
         for i in (0..flipped.len()).step_by(5) {
             flipped[i] ^= 0xa5;
             let _ = score_xml(&flipped);

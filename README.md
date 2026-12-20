@@ -14,7 +14,7 @@ A part the file marks as a guitar or a bass opens as tablature; when the file ha
 
 The picture is OxiGuitar engraving [`fixtures/oxiguitar-test.musicxml`](fixtures/oxiguitar-test.musicxml), a file we wrote ourselves: a guitar in Drop D whose frets come from the file's tablature, a chord symbol with its diagram, lyrics, a triplet after a grace note, a second voice, repeats with two endings. The plugin has no sound of its own: it only reads and writes files. What you hear comes from oxiguitar-midi and an audio output plugin.
 
-The file type is decided from the file's contents, never from its extension: OxiGuitar recognises MusicXML by its first element, `score-partwise` or `score-timewise`, and compressed MusicXML by its root file's. That needs OxiGuitar 0.18 or later (plugin interface 3.0).
+The file type is decided from the file's contents, never from its extension: OxiGuitar recognises MusicXML by its first element, `score-partwise` or `score-timewise`, and compressed MusicXML by its root file's. That needs OxiGuitar 0.29 or later (plugin interface 3.3).
 
 [docs/design.md](docs/design.md) says what is read and written and what is left out, and why.
 
