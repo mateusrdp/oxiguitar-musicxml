@@ -53,7 +53,7 @@ The script exits with 0 when everything passed, 1 when something failed, and 2 w
 
 - `--release`: an optimised test build: slower to build, faster corpus tests.
 - `--ignore-rust-version`: for a Rust older than `rust-version` (unsupported, but handy).
-- `--core DIR`: test against a checkout of OxiGuitar you already have, instead of its newest release; `--core-version v0.21.5` picks a release.
+- `--core DIR`: test against a checkout of OxiGuitar you already have, instead of its newest release; `--core-version v1.0.0` picks a release.
 - `--out DIR`: where the results go.
 
 ## Adding a feature

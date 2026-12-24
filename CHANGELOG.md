@@ -8,6 +8,12 @@ the release notes.
 
 ## [Unreleased]
 
+The first public, stable release, made for OxiGuitar 1.0. The versions before it were for testers and aren't supported.
+
+### Changed
+
+- Built on OxiGuitar's v1.0.0 SDK.
+
 ## [0.4.2] - 2026-12-20
 
 ### Added
