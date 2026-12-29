@@ -17,6 +17,7 @@ the release notes.
 ### Fixed
 
 - **The tenth track of a score no longer comes back as drums**, nor the ones after it: they were all written on MIDI channel 10, which is the drums'.
+- **Slides into and out of a note** are left out, as the losses say. They were written as slides to the next note.
 
 ## [1.0.0] - 2026-12-24
 

@@ -21,7 +21,7 @@ use musicxml::elements as mx;
 use oxiguitar_model::{
     Accent, Bar, BeatKind, BeatTechnique, Clef, Direction, Dynamic, FermataKind, GraceKind,
     Hairpin, Harmonic, KeyMode, NotePlace, Ornament, Ottava, Pedal, Pitch, Ratio, Score, ScoreInfo,
-    Spelling, Staff, StrokeDirection, TempoChange, Track, lyrics,
+    Slide, Spelling, Staff, StrokeDirection, TempoChange, Track, lyrics,
 };
 
 use crate::log::{Log, place};
@@ -1180,7 +1180,7 @@ impl Writer<'_> {
                             content: String::new(),
                         }));
                     }
-                    if !fx.slides.is_empty() {
+                    if fx.slides.iter().any(goes_to_next) {
                         notations.push(mx::NotationContentTypes::Slide(mx::Slide {
                             attributes: mx::SlideAttributes {
                                 r#type: dt::StartStop::Start,
@@ -1495,18 +1495,18 @@ impl Writer<'_> {
         if fx.trill.is_some() {
             lost("trills");
         }
-        if fx.slides.iter().any(|s| {
-            !matches!(
-                s,
-                oxiguitar_model::Slide::Shift | oxiguitar_model::Slide::Legato
-            )
-        }) {
+        if !fx.slides.iter().all(goes_to_next) {
             lost("slides into and out of notes");
         }
         if fx.string_number {
             lost("string numbers on the staff");
         }
     }
+}
+
+/// Whether a slide goes from its note to the next, as MusicXML's do.
+fn goes_to_next(slide: &Slide) -> bool {
+    matches!(slide, Slide::Shift | Slide::Legato)
 }
 
 /// Where a voice is written.
