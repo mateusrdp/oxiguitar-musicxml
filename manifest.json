@@ -3,7 +3,7 @@
   "id": "oxiguitar.musicxml",
   "name": "MusicXML",
   "version": "1.0.0",
-  "description": "Reads and writes MusicXML (.musicxml, .xml) and compressed MusicXML (.mxl) files.",
+  "description": "Reads and writes MusicXML (.musicxml, .xml) and compressed MusicXML (.mxl) files, and copies bars as MusicXML.",
   "authors": ["Mateus Rocha de Paula", "The OxiGuitar contributors"],
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/mateusrdp/oxiguitar-musicxml",
@@ -32,6 +32,15 @@
         { "container_root": "score-partwise" },
         { "container_root": "score-timewise" }
       ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "copy",
+      "name": "Copy as MusicXML",
+      "description": "Puts the selected bars on the clipboard as a MusicXML code block for a Markdown note, or the bar the caret is in.",
+      "menu": "Page",
+      "edits": false
     }
   ]
 }

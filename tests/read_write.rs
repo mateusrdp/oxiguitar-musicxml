@@ -172,6 +172,18 @@ fn writes_what_it_reads() {
     }
 }
 
+/// The tenth MIDI channel is the drums': a file of many tracks has none but
+/// drums on it.
+#[test]
+fn a_tenth_track_is_not_drums() {
+    let mut s = score(&fixture());
+    s.tracks.truncate(1);
+    s.tracks = vec![s.tracks[0].clone(); 32];
+    let back = score(&write(&wire::to_wire(&s), false).unwrap().data);
+    assert!(back.tracks.iter().all(|t| !t.instrument.percussion));
+    assert_eq!(back.tracks, s.tracks);
+}
+
 #[test]
 fn texts_with_markup_characters_survive() {
     let mut s = score(&fixture());

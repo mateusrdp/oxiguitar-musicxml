@@ -270,6 +270,7 @@ dependencies = [
  "musicxml",
  "oxiguitar-model",
  "oxiguitar-plugin",
+ "serde_json",
  "zip",
 ]
 

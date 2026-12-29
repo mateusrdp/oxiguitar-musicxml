@@ -2,7 +2,7 @@
 
 This plugin lets OxiGuitar swap scores with other notation programs. With it, OxiGuitar opens what MuseScore, Finale, Sibelius, Dorico or Guitar Pro export as MusicXML, and saves scores those programs can open.
 
-It reads and writes `.musicxml` and `.xml` files, and compressed `.mxl` files. It only handles files. It makes no sound.
+It reads and writes `.musicxml` and `.xml` files, and compressed `.mxl` files. It can also copy a few bars for you to [paste into a note](use-cases.md#copy-bars-into-a-note). It makes no sound.
 
 ## What MusicXML is
 

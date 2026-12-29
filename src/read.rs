@@ -24,6 +24,7 @@ use oxiguitar_model::{
     StrokeDirection, TempoChange, TimeSignature, Track, Tuplet, Voice,
 };
 
+use crate::Hidden;
 use crate::instruments::{self, Clues, Kind};
 use crate::log::{Log, place};
 use crate::text::{decode, unescape};
@@ -34,6 +35,8 @@ use crate::time;
 pub(crate) struct Imported {
     /// The score.
     pub(crate) score: Score,
+    /// What the file asks not to be shown.
+    pub(crate) hidden: Hidden,
     /// The import log.
     pub(crate) log: Log,
 }
@@ -50,9 +53,9 @@ pub(crate) fn read(xml: Vec<u8>) -> Result<Imported, String> {
         }
     })?;
     let mut log = Log::default();
-    let score = Reader::new(&file, &mut log).read();
+    let (score, hidden) = Reader::new(&file, &mut log).read();
     score.check_structure()?;
-    Ok(Imported { score, log })
+    Ok(Imported { score, hidden, log })
 }
 
 /// Semitones above C of each step, C first.
@@ -198,13 +201,27 @@ struct RawMaster {
     key_set: bool,
 }
 
+/// A tempo as read.
+#[derive(Debug)]
+struct RawTempo {
+    bar: usize,
+    position: Ratio,
+    /// Quarter notes a minute.
+    bpm: f64,
+    label: String,
+    /// A mark says it on the page; otherwise it is only played.
+    marked: bool,
+}
+
 /// Reads a whole file.
 struct Reader<'a> {
     file: &'a mx::ScorePartwise,
     log: &'a mut Log,
     masters: Vec<RawMaster>,
-    /// Tempo marks: (bar, where, quarter notes a minute, label).
-    tempos: Vec<(usize, Ratio, f64, String)>,
+    /// The tempos.
+    tempos: Vec<RawTempo>,
+    /// The file says to print no bar numbers.
+    no_bar_numbers: bool,
     /// Chord diagrams for the track being read.
     diagrams: Vec<ChordDiagram>,
 }
@@ -231,11 +248,12 @@ impl<'a> Reader<'a> {
             log,
             masters: Vec::new(),
             tempos: Vec::new(),
+            no_bar_numbers: false,
             diagrams: Vec::new(),
         }
     }
 
-    fn read(mut self) -> Score {
+    fn read(mut self) -> (Score, Hidden) {
         let info = self.info();
         let parts = self.part_list();
         let mut tracks = Vec::new();
@@ -276,22 +294,33 @@ impl<'a> Reader<'a> {
         let mut master_bars: Vec<MasterBar> = self.masters.into_iter().map(|m| m.bar).collect();
         let mut initial_tempo = 120.0;
         let mut tempo_label = String::new();
-        self.tempos.sort_by_key(|a| (a.0, a.1));
-        self.tempos.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
-        for (i, (bar, at, bpm, label)) in self.tempos.into_iter().enumerate() {
-            if i == 0 && bar == 0 && at == Ratio::ZERO {
-                initial_tempo = bpm;
-                tempo_label = label;
-            } else if let Some(m) = master_bars.get_mut(bar) {
+        let mut tempo_marked = false;
+        self.tempos.sort_by_key(|t| (t.bar, t.position));
+        self.tempos.dedup_by(|later, kept| {
+            let same = (later.bar, later.position) == (kept.bar, kept.position);
+            // A tempo may come twice, to be played and to be shown.
+            kept.marked |= same && later.marked;
+            same
+        });
+        for (i, tempo) in self.tempos.into_iter().enumerate() {
+            if i == 0 && tempo.bar == 0 && tempo.position == Ratio::ZERO {
+                initial_tempo = tempo.bpm;
+                tempo_label = tempo.label;
+                tempo_marked = tempo.marked;
+            } else if let Some(m) = master_bars.get_mut(tempo.bar) {
                 m.tempo_changes.push(TempoChange {
-                    position: at,
-                    bpm,
-                    label,
+                    position: tempo.position,
+                    bpm: tempo.bpm,
+                    label: tempo.label,
                     linear: false,
                 });
             }
         }
-        Score {
+        let hidden = Hidden {
+            tempo: !tempo_marked,
+            bar_numbers: self.no_bar_numbers,
+        };
+        let score = Score {
             plugins: Default::default(),
             info,
             initial_tempo,
@@ -299,7 +328,8 @@ impl<'a> Reader<'a> {
             master_bars,
             tracks,
             layout: Vec::new(),
-        }
+        };
+        (score, hidden)
     }
 
     /// The header texts.
@@ -608,7 +638,15 @@ impl<'a> Reader<'a> {
                     }
                     mx::MeasureElement::Barline(b) => self.barline(b, m),
                     mx::MeasureElement::Sound(s) => {
-                        self.sound(&s.attributes, at(cursor, divisions), m, String::new());
+                        let here = at(cursor, divisions);
+                        self.sound(&s.attributes, here, m, String::new(), false);
+                    }
+                    mx::MeasureElement::Print(p) => {
+                        self.no_bar_numbers |= m == 0
+                            && p.content
+                                .measure_numbering
+                                .as_ref()
+                                .is_some_and(|n| n.content == dt::MeasureNumberingValue::None);
                     }
                     _ => {}
                 }
@@ -1201,12 +1239,13 @@ impl<'a> Reader<'a> {
                                     .as_ref()
                                     .is_none_or(|s| s.attributes.tempo.is_none())
                             {
-                                self.tempos.push((
-                                    m,
-                                    here,
-                                    quarters.clamp(1.0, 999.0),
-                                    String::new(),
-                                ));
+                                self.tempos.push(RawTempo {
+                                    bar: m,
+                                    position: here,
+                                    bpm: quarters.clamp(1.0, 999.0),
+                                    label: String::new(),
+                                    marked: true,
+                                });
                             }
                         }
                     }
@@ -1215,7 +1254,11 @@ impl<'a> Reader<'a> {
             }
         }
         if let Some(s) = &d.sound {
-            let jump = self.sound(&s.attributes, here, m, words_here.join(" "));
+            let metronome = |t: &mx::DirectionType| {
+                matches!(t.content, mx::DirectionTypeContents::Metronome(_))
+            };
+            let marked = !words_here.is_empty() || d.direction_type.iter().any(metronome);
+            let jump = self.sound(&s.attributes, here, m, words_here.join(" "), marked);
             let tempo_label = s.attributes.tempo.is_some();
             if jump || tempo_label {
                 words_here.clear();
@@ -1226,9 +1269,17 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A `sound` element's tempo and jumps; whether it held a jump (whose
-    /// words are then the jump's, not a text).
-    fn sound(&mut self, s: &mx::SoundAttributes, here: Ratio, m: usize, words: String) -> bool {
+    /// A `sound` element's tempo, which is `marked` on the page or only
+    /// played, and jumps; whether it held a jump (whose words are then the
+    /// jump's, not a text).
+    fn sound(
+        &mut self,
+        s: &mx::SoundAttributes,
+        here: Ratio,
+        m: usize,
+        words: String,
+        marked: bool,
+    ) -> bool {
         if let Some(t) = &s.tempo {
             let bpm = t.0;
             if bpm.is_finite() && bpm > 0.0 {
@@ -1237,7 +1288,13 @@ impl<'a> Reader<'a> {
                 } else {
                     String::new()
                 };
-                self.tempos.push((m, here, bpm.clamp(1.0, 999.0), label));
+                self.tempos.push(RawTempo {
+                    bar: m,
+                    position: here,
+                    bpm: bpm.clamp(1.0, 999.0),
+                    label,
+                    marked,
+                });
             }
         }
         let lower = words.to_lowercase();

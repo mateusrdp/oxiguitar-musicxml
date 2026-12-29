@@ -10,7 +10,13 @@ the release notes.
 
 ### Added
 
+- **Copy as MusicXML**, on the page's right-click menu, puts the selected bars on the clipboard as a `musicxml` code block. Paste it into an [Obsidian](https://github.com/mateusrdp/oxiguitar-obsidian) note and it shows those bars, with nothing to type around it. The copy stands on its own: its tuning, tempo, time and key signatures are in it, and nothing else of the file's.
+- `read_score` gives programs that carry this library OxiGuitar's own score, and what a file asks not to be shown.
 - The README and the manual say how to install the plugin with Homebrew on macOS.
+
+### Fixed
+
+- **The tenth track of a score no longer comes back as drums**, nor the ones after it: they were all written on MIDI channel 10, which is the drums'.
 
 ## [1.0.0] - 2026-12-24
 
