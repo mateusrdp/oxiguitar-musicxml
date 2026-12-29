@@ -5,7 +5,7 @@
 //! reading damaged files.
 
 use oxiguitar_model::{
-    BeatKind, Clef, Direction, Dynamic, GraceKind, Hairpin, NotePlace, Pitch, Score,
+    BeatKind, Clef, Direction, Dynamic, GraceKind, Hairpin, NotePlace, Pitch, Score, Slide,
     StrokeDirection, Tuplet, wire,
 };
 use oxiguitar_musicxml_plugin::{read, write};
@@ -172,6 +172,18 @@ fn writes_what_it_reads() {
     }
 }
 
+/// The tenth MIDI channel is the drums': a file of many tracks has none but
+/// drums on it.
+#[test]
+fn a_tenth_track_is_not_drums() {
+    let mut s = score(&fixture());
+    s.tracks.truncate(1);
+    s.tracks = vec![s.tracks[0].clone(); 32];
+    let back = score(&write(&wire::to_wire(&s), false).unwrap().data);
+    assert!(back.tracks.iter().all(|t| !t.instrument.percussion));
+    assert_eq!(back.tracks, s.tracks);
+}
+
 #[test]
 fn texts_with_markup_characters_survive() {
     let mut s = score(&fixture());
@@ -210,6 +222,26 @@ fn names_what_it_cant_write() {
         "{messages:?}"
     );
     assert_eq!(written.losses[0].place, "bar 1, track 1");
+}
+
+/// A slide in from nowhere or out to nowhere isn't one to the next note, which
+/// may be bars away.
+#[test]
+fn only_slides_to_the_next_note_are_written() {
+    let slides = |slides: &[Slide]| {
+        let mut s = score(&fixture());
+        let beat = &mut s.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        beat.notes[0].effects.slides = slides.to_vec();
+        let written = write(&wire::to_wire(&s), false).unwrap();
+        let back = score(&written.data);
+        let beat = &back.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        (beat.notes[0].effects.slides.clone(), written.losses.len())
+    };
+    assert_eq!(slides(&[Slide::Shift]), (vec![Slide::Shift], 0));
+    assert_eq!(slides(&[Slide::InFromBelow]), (vec![], 1));
+    assert_eq!(slides(&[Slide::OutDown]), (vec![], 1));
+    let both = slides(&[Slide::InFromBelow, Slide::Shift]);
+    assert_eq!(both, (vec![Slide::Shift], 1));
 }
 
 #[test]

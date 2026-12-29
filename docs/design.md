@@ -44,10 +44,22 @@ The crate's numbers are whole where MusicXML allows decimals in a few places: an
 - Divisions per quarter note are the least that makes every beat's length whole.
 - **Losses**, named before anything is written (each kind once, counted, with its first place): strums, whammy-bar bends and vibrato, slaps and pops, fades and swells, tremolo picking on whole beats, let ring, wah, rasgueado, pick scrapes, dead slaps, slash noteheads, barres, beaming choices, vibrato, palm mutes, trills, slides into and out of notes, string numbers, triplet feel, simile signs (their bars are written out), Design Mode's bars per line, a track's sound settings, bends of less than a semitone, nested tuplets (written as the outer one); bends other than the three plain shapes are written as their highest point; tapped, pinch, semi- and feedback harmonics as artificial ones.
 
+## Copying bars
+
+"Copy as MusicXML" (`src/copy.rs`) is a tool of the plugin, on the page's right-click menu.
+
+- **What is copied is a whole Markdown code block, fences included** (Mateus, 29 Dec 2026: a paste into Obsidian has to show the bars with nothing more to do). Three backticks inside a text are written as character references, so nothing in a song can end the block.
+- **The writer is told which tracks and bars to write, and sees the whole song.** What reaches into the bars is then known without a second copy of the song: the tempo that holds, the lyrics counted from their first bar, whether a pull-off goes down, a slur or a hairpin that started before. A tie from a note left behind is struck; one to a note left behind isn't started.
+- **Nothing of the header** (title, creators, rights) and no sound settings, and none of those is named as a loss. What the bars hold and MusicXML can't is named in the footer.
+- **What the song doesn't show on those bars is hidden with MusicXML's own words**, which other programs know too: a tempo that is only played is a `sound` with no `metronome` beside it, bar numbers are `<measure-numbering>none</measure-numbering>`, and chord symbols come without their `frame`. The reader returns the first two as `Hidden`, for programs that draw a file. MusicXML never prints a tuning as text, so it has no word to hide one.
+- **The bar line at the end** is the song's: a final one only after its last bar.
+- How loud a note is comes from the marks in the bars; one before them isn't carried in, since it would be shown.
+
 ## Checked
 
 - The repository's own file (`fixtures/oxiguitar-test.musicxml`) reads as it should and writes back exactly, plain and compressed (`tests/read_write.rs`).
 - The private corpus, locally (`tests/corpus.rs`, with the files unpacked into `corpus/files/`, which git ignores): the MuseScore export in `scores.tar.gz`, and all 104 Guitar Pro files of `tabs.tar.gz` converted to MusicXML with `oxiguitar-cli convert`, read back with the same tracks, note counts, bars and bar check, and, written again, read back exactly when the writer named no losses and stable from the second round trip otherwise.
+- Copies: every stretch of the repository's own file is that part of the song (`tests/copy.rs`), and, locally, 20,527 copies of four bars from the 104 Guitar Pro files have every string and fret of the song.
 - The contract suite through OxiGuitar's own plugin host (`tests/contract.rs`), damaged and hostile input, and the fuzz targets.
 
 ## Later, not asked for
