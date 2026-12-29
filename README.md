@@ -10,6 +10,8 @@ In plain words: every notation program has its own file format, and MusicXML is 
 
 A part the file marks as a guitar or a bass opens as tablature; when the file has a tablature staff, its strings, frets and tuning are kept, and when it has only notes, OxiGuitar finds a fingering for them as the file opens. Every other pitched part (a melody, a piano) is fingered too, but shows notation only until you turn its tablature on in the Track tab. Drums open as drums. When OxiGuitar saves MusicXML, each guitar is written as a notation staff and a tablature staff, so the fingering survives in any program that reads tablature, and OxiGuitar tells you first about anything MusicXML can't hold (a whammy bar, say).
 
+**Copy as MusicXML**, on the page's right-click menu, copies the bars you selected as a code block. Paste it into an [Obsidian](https://github.com/mateusrdp/oxiguitar-obsidian) note and it shows those bars.
+
 ![A test song of ours read from MusicXML, engraved by OxiGuitar](docs/images/test-song.png)
 
 The picture is OxiGuitar engraving [`fixtures/oxiguitar-test.musicxml`](fixtures/oxiguitar-test.musicxml), a file we wrote ourselves: a guitar in Drop D whose frets come from the file's tablature, a chord symbol with its diagram, lyrics, a triplet after a grace note, a second voice, repeats with two endings. The plugin has no sound of its own: it only reads and writes files. What you hear comes from oxiguitar-midi and an audio output plugin.
@@ -25,6 +27,8 @@ The manual is at <https://mateusrdp.github.io/oxiguitar-musicxml/>. Its source i
 ## Install
 
 Every [release](https://github.com/mateusrdp/oxiguitar-musicxml/releases) holds a zip per system (Linux x86_64 and ARM64, Windows x86_64 and ARM64, macOS), a `.deb` and an `.rpm` for Linux, a per-user installer for Windows (no administrator needed), a `.pkg` for macOS, and a `SHA256SUMS` file. The [manual's install page](https://mateusrdp.github.io/oxiguitar-musicxml/install.html) says which one to use and how to keep it updated.
+
+On macOS, Homebrew installs it too, from [our tap](https://github.com/mateusrdp/homebrew-oxiguitar): `brew install --cask oxiguitar-musicxml`.
 
 You can also copy `musicxml.oxp` from a zip into OxiGuitar's plugin folder by hand ([Installing](https://mateusrdp.github.io/oxiguitar-musicxml/install.html)).
 
@@ -45,6 +49,7 @@ python3 scripts/test-all.py --corpus DIR   # every test on your own files, as th
 What is where:
 
 - `src/read.rs`, `src/write.rs`: MusicXML into OxiGuitar's score and back.
+- `src/copy.rs`: "Copy as MusicXML".
 - `src/mxl.rs`: compressed MusicXML archives. `src/text.rs`: text encodings and XML escaping around the musicxml crate.
 - `src/instruments.rs`: which parts are guitars, basses, drums or anything else.
 - `fixtures/`: our own MusicXML file.

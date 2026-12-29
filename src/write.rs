@@ -14,13 +14,14 @@
 //! of an octave down.
 
 use std::collections::BTreeMap;
+use std::ops::{Range, RangeInclusive};
 
 use musicxml::datatypes as dt;
 use musicxml::elements as mx;
 use oxiguitar_model::{
-    Accent, BeatKind, BeatTechnique, Clef, Direction, Dynamic, FermataKind, GraceKind, Hairpin,
-    Harmonic, KeyMode, NotePlace, Ornament, Ottava, Pedal, Pitch, Ratio, Score, Spelling, Staff,
-    StrokeDirection, Track, lyrics,
+    Accent, Bar, BeatKind, BeatTechnique, Clef, Direction, Dynamic, FermataKind, GraceKind,
+    Hairpin, Harmonic, KeyMode, NotePlace, Ornament, Ottava, Pedal, Pitch, Ratio, Score, ScoreInfo,
+    Slide, Spelling, Staff, StrokeDirection, TempoChange, Track, lyrics,
 };
 
 use crate::log::{Log, place};
@@ -29,12 +30,42 @@ use crate::time::note_type;
 
 /// The score as MusicXML, with what the file can't hold.
 pub(crate) fn write(score: &Score) -> Result<(Vec<u8>, Log), String> {
-    let mut log = Log::default();
-    let file = Writer {
+    document(Writer {
         score,
-        log: &mut log,
-    }
-    .file();
+        tracks: 0..score.tracks.len(),
+        bars: 0..score.master_bars.len(),
+        copied: false,
+        log: Log::default(),
+    })
+}
+
+/// Bars `bars` of tracks `tracks`, both counted from 0, as a score of their
+/// own: what held where they start holds from their first beat. What lies
+/// past the song's end is left out. What the song doesn't show on these bars
+/// is hidden with MusicXML's own words, and the header stays behind, since a
+/// title belongs to the whole song.
+pub(crate) fn copy(
+    score: &Score,
+    tracks: &RangeInclusive<usize>,
+    bars: &RangeInclusive<usize>,
+) -> Result<(Vec<u8>, Log), String> {
+    document(Writer {
+        score,
+        tracks: within(tracks, score.tracks.len()),
+        bars: within(bars, score.master_bars.len()),
+        copied: true,
+        log: Log::default(),
+    })
+}
+
+/// The part of `range` below `len`.
+fn within(range: &RangeInclusive<usize>, len: usize) -> Range<usize> {
+    let end = range.end().saturating_add(1).min(len);
+    (*range.start()).min(end)..end
+}
+
+fn document(mut writer: Writer<'_>) -> Result<(Vec<u8>, Log), String> {
+    let file = writer.file();
     let xml = musicxml::write_partwise_score_data(&file, false, false)?;
     // The crate names MusicXML 3.0's document type on every file; this one
     // is 4.0, as its version says.
@@ -43,7 +74,7 @@ pub(crate) fn write(score: &Score) -> Result<(Vec<u8>, Log), String> {
         b"-//Recordare//DTD MusicXML 3.0 Partwise//EN",
         b"-//Recordare//DTD MusicXML 4.0 Partwise//EN",
     );
-    Ok((xml, log))
+    Ok((xml, writer.log))
 }
 
 /// `data` with the first `from` replaced by `to`.
@@ -68,12 +99,28 @@ struct Layout {
 
 struct Writer<'a> {
     score: &'a Score,
-    log: &'a mut Log,
+    /// The tracks and bars written. The others are only looked at, for what
+    /// reaches into these: a tempo, the lyrics, the pitch a pull-off goes to.
+    tracks: Range<usize>,
+    bars: Range<usize>,
+    /// Bars copied out of the song, rather than the song.
+    copied: bool,
+    log: Log,
 }
 
 impl Writer<'_> {
+    /// The bar before `m`, if it is written too.
+    fn before(&self, m: usize) -> Option<usize> {
+        (m > self.bars.start).then(|| m - 1)
+    }
+
     fn file(&mut self) -> mx::ScorePartwise {
-        let info = &self.score.info;
+        let no_info = ScoreInfo::default();
+        let info = if self.copied {
+            &no_info
+        } else {
+            &self.score.info
+        };
         let mut creators = Vec::new();
         let mut creator = |kind: &str, text: &str| {
             if !text.trim().is_empty() {
@@ -151,11 +198,14 @@ impl Writer<'_> {
         };
         let mut part_list = Vec::new();
         let mut parts = Vec::new();
-        for (t, track) in self.score.tracks.iter().enumerate() {
+        for t in self.tracks.clone() {
+            let track = &self.score.tracks[t];
             part_list.push(mx::PartListElement::ScorePart(self.score_part(t, track)));
             parts.push(self.part(t, track));
         }
-        if !self.score.layout.is_empty() || self.score.tracks.iter().any(|t| !t.layout.is_empty()) {
+        let layouts = |t: &Track| !t.layout.is_empty();
+        if !self.copied && (!self.score.layout.is_empty() || self.score.tracks.iter().any(layouts))
+        {
             self.log
                 .lost("Design Mode's bars per line are left out", "the score");
         }
@@ -195,7 +245,7 @@ impl Writer<'_> {
     fn score_part(&mut self, t: usize, track: &Track) -> mx::ScorePart {
         let id = part_id(t);
         let instruments: Vec<(String, String, Option<u8>)> = if track.instrument.percussion {
-            drum_keys(track)
+            drum_keys(track, &self.bars)
                 .into_iter()
                 .map(|k| (format!("{id}-I{}", u16::from(k) + 1), drum_name(k), Some(k)))
                 .collect()
@@ -260,9 +310,7 @@ impl Writer<'_> {
                                 content: dt::Midi16(if track.instrument.percussion {
                                     10
                                 } else {
-                                    u8::try_from(t % 15 + 1)
-                                        .unwrap_or(1)
-                                        .min(9 + u8::from(t % 15 >= 9))
+                                    melodic_channel(t)
                                 }),
                             }),
                             midi_name: None,
@@ -318,7 +366,7 @@ impl Writer<'_> {
                 });
                 let octave_up = s
                     .bars
-                    .first()
+                    .get(self.bars.start)
                     .is_some_and(|b| matches!(b.clef, Clef::Treble8vb | Clef::Bass8vb));
                 Layout {
                     notation,
@@ -331,18 +379,20 @@ impl Writer<'_> {
 
     fn part(&mut self, t: usize, track: &Track) -> mx::Part {
         let layouts = self.layouts(track);
-        let divisions = divisions(track);
+        let divisions = divisions(track, &self.bars);
         let staves: u32 = layouts
             .iter()
             .map(|l| u32::from(l.notation.is_some()) + u32::from(l.tab.is_some()))
             .sum();
         let mut measures = Vec::new();
-        for m in 0..self.score.master_bars.len() {
+        for m in self.bars.clone() {
             measures.push(mx::PartElement::Measure(
                 self.measure(t, track, m, &layouts, divisions, staves),
             ));
         }
-        if track.play_chords || !track.plugins.is_empty() || !track.effects.is_empty() {
+        if !self.copied
+            && (track.play_chords || !track.plugins.is_empty() || !track.effects.is_empty())
+        {
             self.log.lost(
                 "a track's sound settings (its plugins, effects and played chords) are left out",
                 place(0, t),
@@ -367,8 +417,12 @@ impl Writer<'_> {
         staves: u32,
     ) -> mx::Measure {
         let master = &self.score.master_bars[m];
-        let prev = m.checked_sub(1).and_then(|p| self.score.master_bars.get(p));
+        let prev = self.before(m).and_then(|p| self.score.master_bars.get(p));
+        let first = m == self.bars.start;
         let mut out: Vec<mx::MeasureElement> = Vec::new();
+        if first && self.copied {
+            out.push(no_bar_numbers());
+        }
         // The left barline: a repeat's start, an ending's start.
         let ending_start = master.alternate_endings != 0
             && prev.is_none_or(|p| p.alternate_endings != master.alternate_endings);
@@ -388,7 +442,6 @@ impl Writer<'_> {
             )));
         }
         // Attributes: everything in the first measure, then what changes.
-        let first = m == 0;
         let mut attrs = mx::AttributesContents::default();
         if first {
             attrs.divisions = Some(mx::Divisions {
@@ -453,8 +506,8 @@ impl Writer<'_> {
         }
         for (s, (staff, layout)) in track.staves.iter().zip(layouts).enumerate() {
             let clef = staff.bars.get(m).map_or(Clef::Treble, |b| b.clef);
-            let prev_clef = m
-                .checked_sub(1)
+            let prev_clef = self
+                .before(m)
                 .and_then(|p| staff.bars.get(p))
                 .map(|b| b.clef);
             if let Some(n) = layout.notation
@@ -522,7 +575,7 @@ impl Writer<'_> {
         }
         // Directions at the bar's start (on the first part only, as they
         // belong to every track).
-        if t == 0 {
+        if t == self.tracks.start {
             if let Some(marker) = &master.marker {
                 let text = if marker.letter.is_empty() {
                     &marker.text
@@ -548,13 +601,16 @@ impl Writer<'_> {
                     out.push(e);
                 }
             }
+            let marked = |c: &TempoChange| c.position == Ratio::ZERO;
             if m == 0 {
                 out.push(tempo(self.score.initial_tempo, &self.score.tempo_label, 0));
+            } else if first && !master.tempo_changes.iter().any(marked) {
+                out.push(unmarked_tempo(tempo_before(self.score, m)));
             }
             // Tempo changes belong to the bar, whatever its voices hold:
             // at its start, offset to where they are.
             for c in &master.tempo_changes {
-                if m == 0 && c.position == Ratio::ZERO {
+                if m == 0 && marked(c) {
                     continue;
                 }
                 out.push(tempo(c.bpm, &c.label, to_divisions(c.position, divisions)));
@@ -620,7 +676,7 @@ impl Writer<'_> {
             }
         }
         // Jumps at the bar's end.
-        if t == 0 {
+        if t == self.tracks.start {
             for d in &master.directions {
                 if let Some(e) = end_direction(*d) {
                     out.push(e);
@@ -631,7 +687,8 @@ impl Writer<'_> {
         // the final bar.
         let next = self.score.master_bars.get(m + 1);
         let ending_end = master.alternate_endings != 0
-            && next.is_none_or(|n| n.alternate_endings != master.alternate_endings);
+            && (m + 1 == self.bars.end
+                || next.is_none_or(|n| n.alternate_endings != master.alternate_endings));
         let last = next.is_none();
         let style = if master.repeat_end.is_some() || last {
             Some(dt::BarStyle::LightHeavy)
@@ -706,14 +763,14 @@ impl Writer<'_> {
         let mut pos = Ratio::ZERO;
         let mut prev_hairpin: Option<Hairpin> = None;
         let mut prev_ottava: Option<Ottava> = None;
-        if let Some(pb) = m.checked_sub(1).and_then(|p| staff.bars.get(p))
+        if let Some(pb) = self.before(m).and_then(|p| staff.bars.get(p))
             && let Some(last) = pb.voices.get(index).and_then(|v| v.beats.last())
         {
             prev_hairpin = last.hairpin;
             prev_ottava = last.ottava;
         }
-        let prev_slur = m
-            .checked_sub(1)
+        let prev_slur = self
+            .before(m)
             .and_then(|p| staff.bars.get(p))
             .and_then(|pb| pb.voices.get(index))
             .and_then(|v| v.beats.iter().rev().find(|b| b.grace.is_none()))
@@ -799,7 +856,9 @@ impl Writer<'_> {
                     out.push(words(beat.text.trim(), staff_number));
                 }
                 if let Some(chord) = beat.chord.and_then(|c| track.chords.get(c)) {
-                    if let Some(h) = harmony(chord, staff_number) {
+                    // The song shows chords' shapes in its header, which a copy
+                    // of some bars hasn't got.
+                    if let Some(h) = harmony(chord, !self.copied, staff_number) {
                         out.push(mx::MeasureElement::Harmony(h));
                     } else {
                         self.log.lost(
@@ -896,7 +955,7 @@ impl Writer<'_> {
                             .unwrap_or_else(|| Spelling::automatic(written, key));
                         audible = mx::AudibleType::Pitch(pitch_element(spelling, written));
                     }
-                    if note.tie {
+                    if note.tie && self.starts_here(staff, m, index, bi, note) {
                         ties.push(tie(dt::StartStop::Stop));
                         notations.push(mx::NotationContentTypes::Tied(tied(
                             dt::StartStopContinue::Stop,
@@ -904,7 +963,8 @@ impl Writer<'_> {
                     }
                     // A tie into the next beat: the next note on this
                     // string (or of this pitch) is tied.
-                    if tied_to_next(staff, m, index, bi, note) {
+                    let written = staff.bars.get(..self.bars.end).unwrap_or(&staff.bars);
+                    if tied_to_next(staff, written, m, index, bi, note) {
                         ties.push(tie(dt::StartStop::Start));
                         notations.push(mx::NotationContentTypes::Tied(tied(
                             dt::StartStopContinue::Start,
@@ -1120,7 +1180,7 @@ impl Writer<'_> {
                             content: String::new(),
                         }));
                     }
-                    if !fx.slides.is_empty() {
+                    if fx.slides.iter().any(goes_to_next) {
                         notations.push(mx::NotationContentTypes::Slide(mx::Slide {
                             attributes: mx::SlideAttributes {
                                 r#type: dt::StartStop::Start,
@@ -1349,6 +1409,28 @@ impl Writer<'_> {
         let _ = divisions;
     }
 
+    /// Whether the note that a tied note goes on from is written too. A song
+    /// is written whole, and its ties are as they are.
+    fn starts_here(
+        &self,
+        staff: &Staff,
+        m: usize,
+        index: usize,
+        bi: usize,
+        note: &oxiguitar_model::Note,
+    ) -> bool {
+        let beats = |bar: usize| {
+            let voice = staff.bars.get(bar).and_then(|b| b.voices.get(index));
+            voice.map_or(&[][..], |v| &v.beats)
+        };
+        let here = beats(m).iter().take(bi);
+        !self.copied
+            || here
+                .chain((self.bars.start..m).flat_map(beats))
+                .flat_map(|b| &b.notes)
+                .any(|n| same_sound(staff, n, note))
+    }
+
     /// Losses on a beat, named once each.
     fn beat_losses(&mut self, beat: &oxiguitar_model::Beat, m: usize, t: usize) {
         let fx = &beat.effects;
@@ -1413,18 +1495,18 @@ impl Writer<'_> {
         if fx.trill.is_some() {
             lost("trills");
         }
-        if fx.slides.iter().any(|s| {
-            !matches!(
-                s,
-                oxiguitar_model::Slide::Shift | oxiguitar_model::Slide::Legato
-            )
-        }) {
+        if !fx.slides.iter().all(goes_to_next) {
             lost("slides into and out of notes");
         }
         if fx.string_number {
             lost("string numbers on the staff");
         }
     }
+}
+
+/// Whether a slide goes from its note to the next, as MusicXML's do.
+fn goes_to_next(slide: &Slide) -> bool {
+    matches!(slide, Slide::Shift | Slide::Legato)
 }
 
 /// Where a voice is written.
@@ -1461,14 +1543,29 @@ fn part_id(t: usize) -> String {
     format!("P{}", t + 1)
 }
 
-/// The drum keys a drum track plays.
-fn drum_keys(track: &Track) -> Vec<u8> {
-    let mut keys: Vec<u8> = track
-        .staves
-        .iter()
-        .flat_map(|s| &s.bars)
+/// Every beat of a track in `bars`.
+fn beats_in<'a>(
+    track: &'a Track,
+    bars: &Range<usize>,
+) -> impl Iterator<Item = &'a oxiguitar_model::Beat> {
+    let (start, len) = (bars.start, bars.len());
+    let staves = track.staves.iter();
+    staves
+        .flat_map(move |s| s.bars.iter().skip(start).take(len))
         .flat_map(|b| &b.voices)
         .flat_map(|v| &v.beats)
+}
+
+/// The MIDI channel, from 1, of track `t`, which isn't drums: every channel in
+/// turn but the tenth, which is.
+fn melodic_channel(t: usize) -> u8 {
+    let n = u8::try_from(t % 15).unwrap_or(0);
+    n + 1 + u8::from(n >= 9)
+}
+
+/// The drum keys a drum track plays in `bars`.
+fn drum_keys(track: &Track, bars: &Range<usize>) -> Vec<u8> {
+    let mut keys: Vec<u8> = beats_in(track, bars)
         .flat_map(|b| &b.notes)
         .filter_map(|n| match n.place {
             NotePlace::Pitched(p) => Some(p.0),
@@ -1527,16 +1624,11 @@ fn pitch_element(s: Spelling, written: Pitch) -> mx::Pitch {
     }
 }
 
-/// Divisions a quarter note for a track: the least that makes every beat's
-/// length whole.
-fn divisions(track: &Track) -> i64 {
+/// Divisions a quarter note for a track: the least that makes the length of
+/// every beat in `bars` whole.
+fn divisions(track: &Track, bars: &Range<usize>) -> i64 {
     let mut div: i64 = 1;
-    for len in track
-        .staves
-        .iter()
-        .flat_map(|s| &s.bars)
-        .flat_map(|b| &b.voices)
-        .flat_map(|v| &v.beats)
+    for len in beats_in(track, bars)
         .filter(|b| b.grace.is_none())
         .filter_map(|b| b.duration.length())
     {
@@ -1657,17 +1749,15 @@ fn slur(kind: dt::StartStopContinue) -> mx::Slur {
     }
 }
 
-/// The notes of the beat after `bi` in its voice (into the next bar).
-fn next_beat(staff: &Staff, m: usize, index: usize, bi: usize) -> Option<&oxiguitar_model::Beat> {
-    let here = staff.bars.get(m)?.voices.get(index)?;
+/// The notes of the beat after `bi` in its voice (into the next of `bars`).
+fn next_beat(bars: &[Bar], m: usize, index: usize, bi: usize) -> Option<&oxiguitar_model::Beat> {
+    let here = bars.get(m)?.voices.get(index)?;
     here.beats
         .iter()
         .skip(bi + 1)
         .find(|b| b.grace.is_none())
         .or_else(|| {
-            staff
-                .bars
-                .get(m + 1)?
+            bars.get(m + 1)?
                 .voices
                 .get(index)?
                 .beats
@@ -1676,27 +1766,27 @@ fn next_beat(staff: &Staff, m: usize, index: usize, bi: usize) -> Option<&oxigui
         })
 }
 
-/// Whether the beat after has a note tied to `note`.
+/// Whether two notes are on the same string or, without strings, of the same
+/// pitch: those a tie can join.
+fn same_sound(staff: &Staff, a: &oxiguitar_model::Note, b: &oxiguitar_model::Note) -> bool {
+    match (a.place, b.place) {
+        (NotePlace::Fretted { string: a, .. }, NotePlace::Fretted { string: b, .. }) => a == b,
+        _ => note_pitch(a, staff) == note_pitch(b, staff),
+    }
+}
+
+/// Whether the beat after, if it is in `bars`, has a note tied to `note`.
 fn tied_to_next(
     staff: &Staff,
+    bars: &[Bar],
     m: usize,
     index: usize,
     bi: usize,
     note: &oxiguitar_model::Note,
 ) -> bool {
-    let Some(next) = next_beat(staff, m, index, bi) else {
-        return false;
-    };
-    let here = note_pitch(note, staff);
-    next.notes.iter().any(|n| {
-        n.tie
-            && match (n.place, note.place) {
-                (NotePlace::Fretted { string: a, .. }, NotePlace::Fretted { string: b, .. }) => {
-                    a == b
-                }
-                _ => note_pitch(n, staff) == here,
-            }
-    })
+    let next = next_beat(bars, m, index, bi);
+    let notes = next.into_iter().flat_map(|b| &b.notes);
+    notes.filter(|n| n.tie).any(|n| same_sound(staff, n, note))
 }
 
 /// The pitch of the note after `note` on its string, for hammer-on or
@@ -1708,7 +1798,7 @@ fn next_pitch(
     bi: usize,
     note: &oxiguitar_model::Note,
 ) -> Option<u8> {
-    let next = next_beat(staff, m, index, bi)?;
+    let next = next_beat(&staff.bars, m, index, bi)?;
     let n = next
         .notes
         .iter()
@@ -1979,6 +2069,38 @@ fn tempo(bpm: f64, label: &str, offset: i64) -> mx::MeasureElement {
     element
 }
 
+/// A tempo that is played and not shown: a `sound` with no mark beside it.
+fn unmarked_tempo(bpm: f64) -> mx::MeasureElement {
+    mx::MeasureElement::Sound(mx::Sound {
+        attributes: mx::SoundAttributes {
+            tempo: Some(dt::NonNegativeDecimal(bpm.max(0.0))),
+            ..mx::SoundAttributes::default()
+        },
+        content: mx::SoundContents::default(),
+    })
+}
+
+/// The tempo that holds where bar `m` starts.
+fn tempo_before(score: &Score, m: usize) -> f64 {
+    let before = score.master_bars.iter().take(m);
+    let last = before.flat_map(|b| &b.tempo_changes).last();
+    last.map_or(score.initial_tempo, |c| c.bpm)
+}
+
+/// "Show no bar numbers", from the bar it is in.
+fn no_bar_numbers() -> mx::MeasureElement {
+    mx::MeasureElement::Print(mx::Print {
+        attributes: mx::PrintAttributes::default(),
+        content: mx::PrintContents {
+            measure_numbering: Some(mx::MeasureNumbering {
+                attributes: mx::MeasureNumberingAttributes::default(),
+                content: dt::MeasureNumberingValue::None,
+            }),
+            ..mx::PrintContents::default()
+        },
+    })
+}
+
 fn format_bpm(bpm: f64) -> String {
     if (bpm - bpm.round()).abs() < 1e-9 {
         format!("{}", bpm.round() as i64)
@@ -2187,8 +2309,13 @@ fn end_direction(d: Direction) -> Option<mx::MeasureElement> {
     ))
 }
 
-/// A chord symbol from a diagram's name ("F#m7b5/E"), with its frets.
-fn harmony(chord: &oxiguitar_model::ChordDiagram, staff: Option<u32>) -> Option<mx::Harmony> {
+/// A chord symbol from a diagram's name ("F#m7b5/E"), with its frets if
+/// `shape`.
+fn harmony(
+    chord: &oxiguitar_model::ChordDiagram,
+    shape: bool,
+    staff: Option<u32>,
+) -> Option<mx::Harmony> {
     let name = chord.name.trim();
     let mut chars = name.chars();
     let root = chars.next()?;
@@ -2237,7 +2364,7 @@ fn harmony(chord: &oxiguitar_model::ChordDiagram, staff: Option<u32>) -> Option<
             },
         })
     });
-    let frame = (!chord.frets.is_empty()).then(|| mx::Frame {
+    let frame = (shape && !chord.frets.is_empty()).then(|| mx::Frame {
         attributes: mx::FrameAttributes::default(),
         content: mx::FrameContents {
             frame_strings: mx::FrameStrings {

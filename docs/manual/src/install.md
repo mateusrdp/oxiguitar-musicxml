@@ -24,7 +24,19 @@ On macOS, a plugin file you downloaded yourself may be refused as coming from an
 xattr -d com.apple.quarantine ~/Library/Application\ Support/OxiGuitar/plugins/*.oxp
 ```
 
-A plugin installed with the `.pkg` is not marked this way.
+A plugin installed with the `.pkg` or with Homebrew is not marked this way.
+
+## macOS, with Homebrew
+
+With [Homebrew](https://brew.sh), the plugin is called `oxiguitar-musicxml`, in the same tap as OxiGuitar:
+
+```sh
+brew tap mateusrdp/oxiguitar
+brew trust mateusrdp/oxiguitar
+brew install --cask oxiguitar-musicxml
+```
+
+The first two lines are needed only once for OxiGuitar and all its plugins. `brew upgrade` keeps it current and `brew uninstall --cask oxiguitar-musicxml` takes it away. Homebrew no longer supports Intel Macs: on one of those, use the `.pkg` from the releases page.
 
 ## Linux package managers
 

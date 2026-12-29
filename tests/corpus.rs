@@ -96,6 +96,50 @@ fn round_trip(data: &[u8]) -> Result<Outcome, String> {
     Ok(Outcome::Passed)
 }
 
+/// Copied four bars at a time, every note of the file is in one of the
+/// copies, and each copy is as long as it should be.
+fn copies(data: &[u8]) -> Result<Outcome, String> {
+    if !is_musicxml(data) {
+        return Ok(Outcome::NotTaken);
+    }
+    let read = |data: &[u8]| oxiguitar_musicxml_plugin::read_score(data).map_err(|e| e.to_string());
+    let song = read(data)?.score;
+    let mut copied = 0;
+    for start in (0..song.master_bars.len()).step_by(4) {
+        let bars = oxiguitar_musicxml_plugin::Bars {
+            tracks: 0..=usize::MAX,
+            bars: start..=start + 3,
+        };
+        let text = bars.block(&song).map_err(|e| e.to_string())?.text;
+        let xml = text
+            .strip_prefix("```musicxml\n")
+            .and_then(|t| t.strip_suffix("\n```\n"))
+            .ok_or("a copy isn't a code block")?;
+        let copy = read(xml.as_bytes())?.score;
+        let expected = 4.min(song.master_bars.len() - start);
+        if copy.master_bars.len() != expected || copy.tracks.len() != song.tracks.len() {
+            return Err(format!("the copy from bar {} is incomplete", start + 1));
+        }
+        copied += notes(&copy);
+    }
+    if copied != notes(&song) {
+        return Err(format!("{copied} notes copied of {}", notes(&song)));
+    }
+    Ok(Outcome::Passed)
+}
+
+fn notes(score: &oxiguitar_model::Score) -> usize {
+    let staves = score.tracks.iter().flat_map(|t| &t.staves);
+    let voices = staves.flat_map(|s| &s.bars).flat_map(|b| &b.voices);
+    voices.flat_map(|v| &v.beats).map(|b| b.notes.len()).sum()
+}
+
+#[test]
+fn every_corpus_musicxml_file_can_be_copied_from() {
+    let fallback = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/files");
+    corpus::check("musicxml copies", &fallback, |_, data| copies(data));
+}
+
 #[test]
 fn every_corpus_musicxml_file_round_trips() {
     let fallback = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/files");
