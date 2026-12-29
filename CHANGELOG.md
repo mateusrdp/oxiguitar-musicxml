@@ -8,6 +8,8 @@ the release notes.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
 ### Added
 
 - **Copy as MusicXML**, on the page's right-click menu, puts the selected bars on the clipboard as a `musicxml` code block. Paste it into an [Obsidian](https://github.com/mateusrdp/oxiguitar-obsidian) note and it shows those bars, with nothing to type around it. The copy stands on its own: its tuning, tempo, time and key signatures are in it, and nothing else of the file's.
