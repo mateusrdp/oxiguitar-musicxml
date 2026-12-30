@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! "Copy as MusicXML": some bars of a song on the clipboard, as a code block
-//! that can be pasted into a note as it is.
+//! "Copy as MusicXML": some bars of a song on the clipboard, as MusicXML and
+//! nothing around it.
 
 use std::ops::RangeInclusive;
 
@@ -49,17 +49,16 @@ impl Bars {
         Bars { tracks, bars }
     }
 
-    /// These bars of `score` as a `musicxml` code block, the Markdown fences
-    /// included: pasted into a note it is a block of its own, with nothing to
-    /// type around it.
-    pub fn block(&self, score: &Score) -> Result<Copied, Error> {
+    /// These bars of `score` as a MusicXML document. The code block it goes into
+    /// is the user's to write: programs and Obsidian plugins name theirs
+    /// differently.
+    pub fn document(&self, score: &Score) -> Result<Copied, Error> {
         let (xml, losses) = write::copy(score, &self.tracks, &self.bars).map_err(invalid)?;
         let xml = String::from_utf8(xml).map_err(|e| invalid(e.to_string()))?;
-        // A fence in a track's name or a text would end the block early. XML
-        // has another way to write the same characters.
-        let xml = xml.replace("```", "&#96;&#96;&#96;");
         Ok(Copied {
-            text: format!("```musicxml\n{}\n```\n", xml.trim_end()),
+            // Three backticks in a track's name or a text would end the code
+            // block this is pasted into. XML has another way to write them.
+            text: xml.replace("```", "&#96;&#96;&#96;"),
             losses: losses.into_entries(),
         })
     }

@@ -38,7 +38,7 @@
     {
       "id": "copy",
       "name": "Copy as MusicXML",
-      "description": "Puts the selected bars on the clipboard as a MusicXML code block for a Markdown note, or the bar the caret is in.",
+      "description": "Puts the selected bars on the clipboard as MusicXML, or the bar the caret is in.",
       "menu": "Page",
       "edits": false
     }

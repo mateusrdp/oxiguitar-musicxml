@@ -151,7 +151,7 @@ impl Tool for MusicXml {
         };
         let score = wire::from_wire(score).map_err(invalid)?;
         let bars = Bars::of(&selection);
-        let copied = bars.block(&score)?;
+        let copied = bars.document(&score)?;
         self.host.copy(&copied.text)?;
         Ok(bars.report(&copied.losses))
     }

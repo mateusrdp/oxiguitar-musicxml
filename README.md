@@ -10,7 +10,7 @@ In plain words: every notation program has its own file format, and MusicXML is 
 
 A part the file marks as a guitar or a bass opens as tablature; when the file has a tablature staff, its strings, frets and tuning are kept, and when it has only notes, OxiGuitar finds a fingering for them as the file opens. Every other pitched part (a melody, a piano) is fingered too, but shows notation only until you turn its tablature on in the Track tab. Drums open as drums. When OxiGuitar saves MusicXML, each guitar is written as a notation staff and a tablature staff, so the fingering survives in any program that reads tablature, and OxiGuitar tells you first about anything MusicXML can't hold (a whammy bar, say).
 
-**Copy as MusicXML**, on the page's right-click menu, copies the bars you selected as a code block. Paste it into an [Obsidian](https://github.com/mateusrdp/oxiguitar-obsidian) note and it shows those bars.
+**Copy as MusicXML**, on the page's right-click menu, copies the bars you selected. Paste them into a `musicxml` block of an [Obsidian](https://github.com/mateusrdp/oxiguitar-obsidian) note and it shows those bars.
 
 ![A test song of ours read from MusicXML, engraved by OxiGuitar](docs/images/test-song.png)
 
