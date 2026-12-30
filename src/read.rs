@@ -111,6 +111,17 @@ impl Default for StaffState {
     }
 }
 
+/// A part's `transpose`: from written to sounding.
+#[derive(Clone, Copy, Debug, Default)]
+struct Transposition {
+    /// In semitones, its octaves included.
+    semitones: i32,
+    /// Its octave part.
+    octaves: i32,
+    /// The file has the element, whatever it says.
+    stated: bool,
+}
+
 /// One note as read, before it has a place in a voice.
 #[derive(Clone, Debug)]
 struct RawNote {
@@ -487,9 +498,7 @@ impl<'a> Reader<'a> {
         self.diagrams.clear();
         let mut staves: Vec<StaffState> = vec![StaffState::default()];
         let mut divisions: i64 = 1;
-        // Written to sounding, in semitones, and its octave part.
-        let mut transpose: i32 = 0;
-        let mut octave_change: i32 = 0;
+        let mut transposition = Transposition::default();
         let mut dynamic = Dynamic::default();
         let mut unpitched_seen = false;
         let mut raw: Vec<RawMeasure> = Vec::new();
@@ -562,18 +571,24 @@ impl<'a> Reader<'a> {
                             }
                         }
                         if let Some(t) = a.transpose.first() {
-                            octave_change = t
+                            let chromatic = i32::from(t.content.chromatic.content.0);
+                            let octaves = t
                                 .content
                                 .octave_change
                                 .as_ref()
                                 .map_or(0, |o| i32::from(o.content));
-                            transpose =
-                                i32::from(t.content.chromatic.content.0) + 12 * octave_change;
+                            transposition = Transposition {
+                                semitones: chromatic + 12 * octaves,
+                                // Some programs write an octave as twelve semitones.
+                                octaves: octaves + chromatic / 12,
+                                stated: true,
+                            };
                         }
                     }
                     mx::MeasureElement::Note(n) => {
+                        let semitones = transposition.semitones;
                         let read =
-                            self.note(n, divisions, transpose, &mut dynamic, info, (m, part));
+                            self.note(n, divisions, semitones, &mut dynamic, info, (m, part));
                         let Some((staff, voice, chord, len_div, mut beat)) = read else {
                             continue;
                         };
@@ -655,15 +670,7 @@ impl<'a> Reader<'a> {
             self.master(m);
             raw.push(rm);
         }
-        self.build_track(
-            part,
-            info,
-            &staves,
-            &raw,
-            transpose,
-            octave_change,
-            unpitched_seen,
-        )
+        self.build_track(part, info, &staves, &mut raw, transposition, unpitched_seen)
     }
 
     /// A time signature for measure `m`.
@@ -1454,15 +1461,13 @@ impl<'a> Reader<'a> {
     }
 
     /// Makes the track from what was read of its part.
-    #[allow(clippy::too_many_arguments)]
     fn build_track(
         &mut self,
         part: usize,
         info: &PartInfo<'_>,
         states: &[StaffState],
-        raw: &[RawMeasure],
-        transpose: i32,
-        octave_change: i32,
+        raw: &mut [RawMeasure],
+        mut transposition: Transposition,
         unpitched_seen: bool,
     ) -> Track {
         // Which MusicXML staves make which of OxiGuitar's: a notation staff
@@ -1496,6 +1501,9 @@ impl<'a> Reader<'a> {
             string_count,
         };
         let kind = instruments::kind(&clues);
+        if instruments::sounds_below_written(&clues) {
+            as_guitarists_read(kind, raw, &mut transposition);
+        }
         let instrument = Instrument {
             midi_program: info
                 .program
@@ -1533,7 +1541,7 @@ impl<'a> Reader<'a> {
             // A guitar or bass written an octave up on a plain clef gets
             // OxiGuitar's 8vb clef, as Guitar Pro shows them.
             let guitar_octave = !matches!(clef_of_staff, Clef::Treble8vb | Clef::Bass8vb)
-                && octave_change == -1
+                && transposition.octaves == -1
                 && matches!(kind, Kind::Guitar | Kind::Bass);
             let octave_clef =
                 matches!(clef_of_staff, Clef::Treble8vb | Clef::Bass8vb) || guitar_octave;
@@ -1542,7 +1550,7 @@ impl<'a> Reader<'a> {
             // octave up (transpose -12) is plainly OxiGuitar's 8vb guitar,
             // and so is one written at its sounding pitch (no transpose).
             // `write` does the reverse.
-            let written_shift = match (transpose, octave_clef) {
+            let written_shift = match (transposition.semitones, octave_clef) {
                 (0, _) => 0,
                 (t, true) => t + 12,
                 (t, false) => t,
@@ -1571,8 +1579,12 @@ impl<'a> Reader<'a> {
                     .copied()
                     .or_else(|| staff.bars.last().map(|b: &Bar| b.clef))
                     .unwrap_or(clef_of_staff);
-                if guitar_octave && clef == Clef::Treble {
-                    clef = Clef::Treble8vb;
+                if guitar_octave {
+                    clef = match clef {
+                        Clef::Treble => Clef::Treble8vb,
+                        Clef::Bass => Clef::Bass8vb,
+                        other => other,
+                    };
                 }
                 if kind == Kind::Drums {
                     clef = Clef::Neutral;
@@ -2048,6 +2060,54 @@ fn staff_index(number: Option<impl Into<u64>>) -> usize {
         .unwrap_or(1)
         .clamp(1, 8)
         - 1
+}
+
+/// Lowers a guitar or bass part that has only notation to where a guitarist
+/// reads it.
+///
+/// Guitars and basses sound an octave below a plain clef, and MusicXML has the
+/// 8vb clef or a `transpose` to say so. MuseScore writes neither once the clef
+/// is changed to a plain one, and an octave *up* for an instrument set to
+/// transpose by one, which no guitar does. Taken at its word, such a part is
+/// one or two octaves up the neck.
+///
+/// A `transpose` that isn't upwards is believed, one of nothing included, and
+/// no part is lowered past its lowest string: it was written as it sounds.
+fn as_guitarists_read(kind: Kind, raw: &mut [RawMeasure], transposition: &mut Transposition) {
+    let plain = if kind == Kind::Bass {
+        Clef::Bass
+    } else {
+        Clef::Treble
+    };
+    let on_plain_clef = raw
+        .iter()
+        .flat_map(|m| m.clefs.values())
+        .all(|c| *c == plain);
+    let upwards = transposition.semitones.max(0) / 12;
+    let by_clef = i32::from(on_plain_clef && (upwards > 0 || !transposition.stated));
+
+    let voices = raw.iter().flat_map(|m| m.staves.values().flatten());
+    let notes = voices.flat_map(|(_, beats)| beats).flat_map(|b| &b.notes);
+    // A string and a fret already say where a note is.
+    if notes.clone().any(|n| n.fretted.is_some()) {
+        return;
+    }
+    let lowest_string = kind.default_tuning().iter().map(|p| p.0).min();
+    let lowest_note = notes.filter_map(|n| n.pitch).min();
+    let (Some(string), Some(note)) = (lowest_string, lowest_note) else {
+        return;
+    };
+    let room = (i32::from(note) - i32::from(string)).max(0) / 12;
+    let octaves = (upwards + by_clef).min(room);
+    // At most what the lowest note is above the lowest string.
+    let down = u8::try_from(12 * octaves).unwrap_or(0);
+    let voices = raw.iter_mut().flat_map(|m| m.staves.values_mut().flatten());
+    let beats = voices.flat_map(|(_, beats)| beats);
+    for note in beats.flat_map(|b| &mut b.notes) {
+        note.pitch = note.pitch.map(|p| p - down);
+    }
+    transposition.semitones -= 12 * octaves;
+    transposition.octaves -= octaves;
 }
 
 /// A clef's model, and whether it is a tablature or percussion clef.

@@ -98,6 +98,23 @@ pub(crate) fn kind(clues: &Clues<'_>) -> Kind {
     }
 }
 
+/// Whether the part is notation alone for a guitar or bass, which sound an
+/// octave below what is written on a plain clef. The small ones of the family
+/// ([`Kind::Guitar`] too) are written as they sound.
+pub(crate) fn sounds_below_written(clues: &Clues<'_>) -> bool {
+    let small = |s: &str| {
+        let s = s.to_lowercase();
+        SMALL_NAMES.iter().any(|w| s.contains(w))
+    };
+    !clues.strings
+        && matches!(kind(clues), Kind::Guitar | Kind::Bass)
+        && !clues.names.iter().chain(&clues.sounds).any(|s| small(s))
+}
+
+/// Words in the name or the sound of a plucked instrument written at its
+/// sounding pitch.
+const SMALL_NAMES: &[&str] = &["cavaquinho", "ukulele", "banjo", "mandolin"];
+
 /// Words in a part's or instrument's name that make it a guitar, in the
 /// languages MusicXML files usually come in.
 const GUITAR_NAMES: &[&str] = &[
