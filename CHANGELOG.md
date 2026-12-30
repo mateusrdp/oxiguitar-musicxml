@@ -8,6 +8,8 @@ the release notes.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
 ### Changed
 
 - **Copy as MusicXML** copies the MusicXML alone, as the copies of ABC and alphaTex are, without the lines of a code block around it. Write the block yourself and paste inside it: the copy then also works in the blocks of other extensions, and in other programs.

@@ -2,7 +2,7 @@
   "interface": "3.3",
   "id": "oxiguitar.musicxml",
   "name": "MusicXML",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Reads and writes MusicXML (.musicxml, .xml) and compressed MusicXML (.mxl) files, and copies bars as MusicXML.",
   "authors": ["Mateus Rocha de Paula", "The OxiGuitar contributors"],
   "license": "GPL-3.0-or-later",
