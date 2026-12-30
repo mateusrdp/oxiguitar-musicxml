@@ -110,11 +110,7 @@ fn copies(data: &[u8]) -> Result<Outcome, String> {
             tracks: 0..=usize::MAX,
             bars: start..=start + 3,
         };
-        let text = bars.block(&song).map_err(|e| e.to_string())?.text;
-        let xml = text
-            .strip_prefix("```musicxml\n")
-            .and_then(|t| t.strip_suffix("\n```\n"))
-            .ok_or("a copy isn't a code block")?;
+        let xml = bars.document(&song).map_err(|e| e.to_string())?.text;
         let copy = read(xml.as_bytes())?.score;
         let expected = 4.min(song.master_bars.len() - start);
         if copy.master_bars.len() != expected || copy.tracks.len() != song.tracks.len() {

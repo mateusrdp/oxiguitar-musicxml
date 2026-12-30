@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! "Copy as MusicXML": which bars a selection means, that they stand on
-//! their own, and that a paste is a code block with nothing to add.
+//! their own, and that a copy is MusicXML with nothing around it.
 
 use oxiguitar_model::{Bar, Beat, Dynamic, NotePlace, Ratio, Score, ScoreInfo, TempoChange, wire};
 use oxiguitar_musicxml_plugin::{Bars, COPY, Hidden, Imported, MusicXml, read_score, write};
@@ -21,12 +21,10 @@ fn bars(tracks: (usize, usize), bars: (usize, usize)) -> Bars {
     }
 }
 
-/// The XML inside a copied block.
 fn xml(score: &Score, bars: &Bars) -> String {
-    let copied = bars.block(score).unwrap();
+    let copied = bars.document(score).unwrap();
     assert!(copied.losses.is_empty(), "{:#?}", copied.losses);
-    let inside = copied.text.strip_prefix("```musicxml\n").unwrap();
-    inside.strip_suffix("\n```\n").unwrap().to_owned()
+    copied.text
 }
 
 fn copy(score: &Score, bars: &Bars) -> Imported {
@@ -191,18 +189,18 @@ fn bar_lines_are_where_the_song_has_them() {
     assert!(ending.contains(r#"type="start""#) && ending.contains(r#"type="discontinue""#));
 }
 
-/// Pasted as it is, it is one whole code block: nothing in it ends the block
-/// early, and what stands after it in the note stays out.
+/// The block it is pasted into is the user's, as with ABC and alphaTex, and
+/// nothing in the copy ends it early.
 #[test]
-fn a_copy_is_one_code_block() {
+fn a_copy_is_musicxml_and_nothing_else() {
     let mut song = song();
     song.tracks[0].name = "Lead ``` rhythm".to_owned();
     song.tracks[0].staves[0].bars[0].voices[0].beats[0].text = "```".to_owned();
     let bars = bars((0, 0), (0, 0));
-    let text = bars.block(&song).unwrap().text;
-    assert!(text.starts_with("```musicxml\n<?xml "), "{text}");
-    assert!(text.ends_with("</score-partwise>\n```\n"), "{text}");
-    assert_eq!(text.matches("```").count(), 2);
+    let text = bars.document(&song).unwrap().text;
+    assert!(text.starts_with("<?xml "), "{text}");
+    assert!(text.trim_end().ends_with("</score-partwise>"), "{text}");
+    assert!(!text.contains("```"), "{text}");
     let copy = copy(&song, &bars).score;
     assert_eq!(copy.tracks[0].name, song.tracks[0].name);
     assert_eq!(beats(&copy, 0)[0].text, "```");
@@ -213,8 +211,8 @@ fn bars_past_the_end_are_left_out() {
     let song = song();
     let part = copy(&song, &bars((1, 99), (3, usize::MAX))).score;
     assert_eq!((part.tracks.len(), part.master_bars.len()), (2, 1));
-    let nothing = bars((50, 60), (70, 80)).block(&song).unwrap();
-    assert!(nothing.text.starts_with("```musicxml\n"));
+    let nothing = bars((50, 60), (70, 80)).document(&song).unwrap();
+    assert!(nothing.text.starts_with("<?xml "));
 }
 
 #[test]

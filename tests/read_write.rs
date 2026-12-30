@@ -252,6 +252,114 @@ fn writes_an_empty_score_and_reads_it_back() {
     assert!(back.tracks.is_empty());
 }
 
+/// One bar of one part: its instrument's name, its attributes after the
+/// divisions, and its notes, a quarter each, by step and octave.
+fn staff_of(name: &str, attributes: &str, notes: &[(char, u8)]) -> Score {
+    let notes: String = notes
+        .iter()
+        .map(|(step, octave)| {
+            format!(
+                "<note><pitch><step>{step}</step><octave>{octave}</octave></pitch>\
+                 <duration>1</duration><type>quarter</type></note>"
+            )
+        })
+        .collect();
+    score(
+        format!(
+            r#"<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>{name}</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions>{attributes}</attributes>{notes}
+  </measure></part>
+</score-partwise>"#
+        )
+        .as_bytes(),
+    )
+}
+
+const TREBLE: &str = "<clef><sign>G</sign><line>2</line></clef>";
+const TREBLE_8VB: &str =
+    "<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>";
+const BASS: &str = "<clef><sign>F</sign><line>4</line></clef>";
+
+fn transpose(octaves: i8) -> String {
+    format!(
+        "<transpose><chromatic>0</chromatic><octave-change>{octaves}</octave-change></transpose>"
+    )
+}
+
+/// The first note's pitch, the clef and the transposition.
+fn heard(score: &Score) -> (u8, Clef, i8) {
+    let staff = &score.tracks[0].staves[0];
+    let NotePlace::Pitched(pitch) = staff.bars[0].voices[0].beats[0].notes[0].place else {
+        panic!("a note without a fret has a pitch");
+    };
+    (pitch.0, staff.bars[0].clef, staff.transposition)
+}
+
+/// What MuseScore writes for a guitar, whichever clef and transposition its
+/// score has: the G over the staff is the third fret of the first string.
+#[test]
+fn a_guitar_s_notes_are_where_guitarists_read_them() {
+    let g4 = (67, Clef::Treble8vb, 0);
+    let read = |attributes: &str, octave| {
+        heard(&staff_of(
+            "Guitar",
+            attributes,
+            &[('G', octave), ('F', octave)],
+        ))
+    };
+    assert_eq!(read(TREBLE_8VB, 4), g4, "its own clef");
+    assert_eq!(read(TREBLE, 5), g4, "a plain one");
+    assert_eq!(read(&format!("{TREBLE}{}", transpose(-1)), 5), g4);
+    // An instrument set to sound an octave up, on either clef.
+    assert_eq!(read(&format!("{TREBLE_8VB}{}", transpose(1)), 4), g4);
+    assert_eq!(read(&format!("{TREBLE}{}", transpose(1)), 5), g4);
+
+    let semitones = "<transpose><chromatic>12</chromatic></transpose>";
+    assert_eq!(read(&format!("{TREBLE}{semitones}"), 5), g4);
+    // A capo's or a B flat part's transposition stays, and says the octave.
+    let tone = "<transpose><chromatic>-2</chromatic></transpose>";
+    assert_eq!(read(&format!("{TREBLE}{tone}"), 5), (77, Clef::Treble, 2));
+
+    let bass = staff_of("Electric Bass", BASS, &[('E', 2)]);
+    assert_eq!(heard(&bass), (28, Clef::Bass8vb, 0), "the open string");
+}
+
+#[test]
+fn a_guitar_written_as_it_sounds_is_left_there() {
+    // Its lowest note is on the lowest string: an octave down is off the neck.
+    let low = staff_of("Guitar", TREBLE, &[('G', 4), ('E', 2)]);
+    assert_eq!(heard(&low), (67, Clef::Treble, 0));
+    // The file says that there is no transposition.
+    let stated = format!("{TREBLE}{}", transpose(0));
+    let stated = staff_of("Guitar", &stated, &[('G', 5)]);
+    assert_eq!(heard(&stated), (79, Clef::Treble, 0));
+    // Tablature says where the notes are.
+    let tuned = format!(
+        "{TREBLE}<staff-details><staff-tuning line=\"1\"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning></staff-details>"
+    );
+    assert_eq!(heard(&staff_of("Guitar", &tuned, &[('G', 5)])).0, 79);
+    // Instruments that are written as they sound.
+    for name in ["Ukulele", "Mandolin", "Flute"] {
+        let heard = heard(&staff_of(name, TREBLE, &[('G', 5)]));
+        assert_eq!(heard, (79, Clef::Treble, 0), "{name}");
+    }
+}
+
+/// A guitar without its tablature comes back at its pitch, on any clef.
+#[test]
+fn notation_alone_keeps_its_octave() {
+    for clef in [Clef::Treble, Clef::Treble8vb] {
+        let mut song = staff_of("Guitar", TREBLE_8VB, &[('G', 4), ('F', 5)]);
+        let staff = &mut song.tracks[0].staves[0];
+        staff.show_tablature = false;
+        staff.bars[0].clef = clef;
+        let written = write(&wire::to_wire(&song), false).unwrap().data;
+        assert_eq!(heard(&score(&written)), (67, clef, 0));
+    }
+}
+
 #[test]
 fn timewise_files_read_as_partwise_ones() {
     let timewise = r#"<?xml version="1.0" encoding="UTF-8"?>

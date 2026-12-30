@@ -532,7 +532,12 @@ impl Writer<'_> {
                 // to written; the 8vb clef's octave is written as other
                 // programs write it.
                 let total = written_to_sounding(staff, *layout);
-                if total != 0 {
+                // Strings without their tablature: a plain clef alone would be
+                // read an octave lower, as guitar music is, so the file says
+                // that it isn't.
+                let as_it_sounds =
+                    !staff.tuning.is_empty() && layout.tab.is_none() && !layout.octave_up;
+                if total != 0 || as_it_sounds {
                     for number in [layout.notation, layout.tab].into_iter().flatten() {
                         attrs.transpose.push(mx::Transpose {
                             attributes: mx::TransposeAttributes {

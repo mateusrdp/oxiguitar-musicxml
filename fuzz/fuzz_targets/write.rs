@@ -20,8 +20,7 @@ fuzz_target!(|data: &[u8]| {
         tracks: 0..=usize::MAX,
         bars: 1..=2,
     };
-    let text = bars.block(&score).expect("its bars can be copied").text;
-    let xml = text.trim_start_matches("```musicxml\n").trim_end_matches("\n```\n");
+    let xml = bars.document(&score).expect("its bars can be copied").text;
     oxiguitar_musicxml_plugin::read_score(xml.as_bytes()).expect("what was copied reads");
     for compressed in [false, true] {
         let written = oxiguitar_musicxml_plugin::write(&read.score, compressed)

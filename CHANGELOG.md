@@ -8,6 +8,14 @@ the release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Copy as MusicXML** copies the MusicXML alone, as the copies of ABC and alphaTex are, without the lines of a code block around it. Write the block yourself and paste inside it: the copy then also works in the blocks of other extensions, and in other programs.
+
+### Fixed
+
+- **Guitars and basses from MuseScore no longer show one or two octaves up the neck.** On a plain clef they now sound an octave below what is written, as guitar music does, and an instrument set to transpose an octave up is read where it is written. Files with tablature, and files that say their transposition otherwise, are read as before.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
